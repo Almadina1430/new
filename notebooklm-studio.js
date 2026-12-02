@@ -8,7 +8,7 @@
   var GOOGLE_IDENTITY_URL = "https://accounts.google.com/gsi/client";
   var NOTEBOOK_HOME = "https://notebook.google.com/";
   var LOGO_URL = "https://upload.wikimedia.org/wikipedia/commons/6/69/Gemini_Notebook_logo.svg";
-  var NOTEBOOK_SCOPE = "https://www.googleapis.com/auth/notebook https://www.googleapis.com/auth/userinfo.email";
+  var NOTEBOOK_SCOPE = "https://www.googleapis.com/auth/notebook";
 
   var accessToken = "";
   var tokenExpiresAt = 0;
@@ -273,7 +273,8 @@
   function connectGoogle() {
     var id = clientId();
     if (!id) {
-      setStatus("Admin setup is required before direct connection can work. Add NOTEBOOKLM_CLIENT_ID to config.js after creating a Google OAuth Web Client and enabling notebook.googleapis.com. This is a public client ID, not an API key.", "err");
+      setStatus("This website's direct Google connection is not configured yet. Opening the official Google Notebook now so you can sign in and use flashcards, quizzes and overviews there. Direct notebook syncing inside SANAN EDU HUB will start after the site owner adds a Google OAuth Web Client ID.", "");
+      openGoogleNotebook();
       return;
     }
     if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
@@ -297,17 +298,8 @@
           accessToken = response.access_token;
           tokenExpiresAt = Date.now() + (Number(response.expires_in || 3600) - 60) * 1000;
           googleEmail = "";
-          try {
-            var profileResponse = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
-              headers: { Authorization: "Bearer " + accessToken }
-            });
-            if (profileResponse.ok) {
-              var profile = await profileResponse.json();
-              googleEmail = profile.email || "";
-            }
-          } catch (ignore) {}
           refreshConnectionUI();
-          setStatus("Connected to Google" + (googleEmail ? " as " + googleEmail : "") + ". Loading your notebooks...", "ok");
+          setStatus("Connected to your Google Account. Loading your notebooks...", "ok");
           await refreshNotebooks();
         }
       });
@@ -576,8 +568,14 @@
     if (feature) {
       setStatus("Opening Google Notebook. Choose your notebook, then select " + (labels[feature] || "your study tool") + " in the Studio panel. Google completes generation in its own interface.", "");
     }
-    var win = window.open(NOTEBOOK_HOME, "_blank", "noopener,noreferrer");
-    if (!win) setStatus("Your browser blocked the new tab. Allow pop-ups for this website, then press Open Google Notebook again.", "err");
+    var link = document.createElement("a");
+    link.href = NOTEBOOK_HOME;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   }
 
   function handleOverlayClick(event) {
