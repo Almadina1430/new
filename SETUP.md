@@ -74,32 +74,13 @@ These rules are enforced by Supabase itself, not just hidden buttons.
 - `supabase/setup.sql` – NEW: database, storage, security rules.
 - `vendor/supabase.js` – Supabase client library v2.119.0 (self-hosted, no CDN).
 
-## 7. NotebookLM Use (Google Gemini Notebook)
-The site now includes a **NotebookLM Use** section in the desktop and mobile navigation.
+## 7. In-site flashcards
 
-### Google connection setup
-1. Create or select a Google Cloud project.
-2. Enable the Gemini Notebook API (notebook.googleapis.com) in that project.
-3. Configure the Google Auth Platform consent screen and add the scope https://www.googleapis.com/auth/notebook. The site also requests the basic userinfo.email scope so it can show which Google account is connected.
-4. Create an OAuth 2.0 Web application client ID.
-5. Add the website origins under Authorized JavaScript origins, including:
-   - https://new-omega-five-24.vercel.app
-   - Any custom domain currently used by the site, for example https://sananeduhub1430.com and https://www.sananeduhub1430.com
-6. Copy only the OAuth Client ID into NOTEBOOKLM_CLIENT_ID in config.js. A client ID is public and may be used in browser code. Never place a client secret in config.js, GitHub, or browser code.
-7. Publish or verify the OAuth consent configuration as Google requires before allowing all students to authorize the app. If the consent app remains in Testing mode, only configured test users can connect.
+The **Flashcards** item in the website navigation opens a study tool inside SANAN EDU HUB. It does not redirect students to another website.
 
-No Gemini API key, AI provider key, or billing-enabled Gemini API is used by this integration. Each student authorizes their own personal Google Account. Google currently limits this API preview to personal Google Accounts, and each person must open Google Notebook once before creating notebooks through the API.
-
-### What the website can do
-- Connect to a student's own Google Account using OAuth.
-- List and create notebooks owned by that student.
-- Add public website links and YouTube links to a selected notebook.
-- Upload supported PDFs, documents, notes, images and audio files to a selected notebook.
-
-### Important generation limitation
-The current official Gemini Notebook API supports notebook and source management. It does not expose API methods to generate flashcards, quizzes, audio overviews, video overviews or study guides directly inside a third-party website. The website therefore opens the student's Google Notebook Studio for those generation steps. The student completes generation in Google's own interface, using the limits and features available to that Google Account. This integration does not claim to make Google generation unlimited or to bypass Google's account limits.
-
-For current setup requirements and API capabilities, see:
-- https://developers.google.com/notebook/docs
-- https://developers.google.com/notebook/docs/authentication
-- https://developers.google.com/notebook/docs/sources
+- Students can select a lecture already saved on the website, paste notes or a transcript, or load a .txt / .md / .csv text file.
+- Students choose to create 1, 2, or 3 flashcards.
+- The free generator extracts study points from the supplied notes. It does not need a Gemini, NotebookLM, OpenAI, or Anthropic API key.
+- The generator needs actual notes or a transcript. It cannot watch a video or transcribe its audio automatically.
+- PDF and direct YouTube processing are not included in this flashcard-only tool.
+- Students must sign in to use the generator. The existing Supabase account checks remain in place.
