@@ -293,49 +293,67 @@ def generate_voiceover():
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("GEMINI_API_KEY secret is missing from GitHub Actions. No robotic fallback voice will be used.")
+    # Gemini 3.8 Flash TTS has a free standard tier in Google AI Studio.
     model = "gemini-3.8-flash-tts"
-    audio_prompt = (
-        "Perform the transcript as a premium technology brand commercial voice-over. "
-        "Use a warm, youthful adult male voice with confident, upbeat energy and a natural conversational rhythm. "
-        "Speak clear international English, with varied pitch, genuine emphasis, smooth connected words and short natural pauses. "
-        "Sound like a real presenter speaking to students, not a text reader. Avoid a flat, robotic or exaggerated announcer delivery. "
-        "Do not read the directions. Read only the transcript below.\n\n"
-        "Transcript:\n" + NARRATION
+    style = (
+        "Warm, natural, upbeat young adult male commercial narrator. "
+        "Friendly and confident, with expressive pitch movement, crisp clear international English, "
+        "natural conversational pacing, varied emphasis and short pauses. "
+        "Sound like a real energetic presenter talking directly to students, not a flat synthetic reader."
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {
-        "contents": [{"parts": [{"text": audio_prompt}]}],
+        "contents": [{
+            "role": "user",
+            "parts": [{
+                "text": NARRATION,
+                "speechMetadata": {"style": style}
+            }]
+        }],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
-            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Puck"}}}
+            "speechConfig": {
+                "voiceConfig": {
+                    "prebuiltVoiceConfig": {"voiceName": "Puck"}
+                }
+            }
         }
     }
-    response = requests.post(url, json=body, timeout=240)
+    response = requests.post(
+        url,
+        headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+        json=body,
+        timeout=240
+    )
     if response.status_code != 200:
-        raise RuntimeError("Gemini TTS request failed: HTTP " + str(response.status_code) + " " + response.text[:1200])
+        raise RuntimeError("Gemini natural voiceover request failed: HTTP " + str(response.status_code) + " " + response.text[:1200])
     data = response.json()
     inline = None
     mime = ""
     for candidate in data.get("candidates", []):
         for part in candidate.get("content", {}).get("parts", []):
-            if "inlineData" in part:
-                inline = part["inlineData"].get("data")
-                mime = part["inlineData"].get("mimeType", "")
+            payload = part.get("inlineData") or part.get("inline_data")
+            if payload and payload.get("data"):
+                inline = payload["data"]
+                mime = payload.get("mimeType") or payload.get("mime_type") or ""
                 break
         if inline:
             break
     if not inline:
         raise RuntimeError("Gemini TTS returned no audio data. " + json.dumps(data)[:1200])
     raw = base64.b64decode(inline)
-    sample_rate_match = re.search(r"rate=(\d+)", mime)
-    sample_rate = int(sample_rate_match.group(1)) if sample_rate_match else 24000
-    # Gemini speech output is raw signed 16-bit PCM. Wrap it as a WAV file.
     voice_path = OUT / "SANAN_EDU_HUB_Voiceover_V2.wav"
-    with wave.open(str(voice_path), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        wf.writeframes(raw)
+    # Newer TTS responses can be complete WAV files. Earlier PCM responses need a WAV header.
+    if raw[:4] == b"RIFF":
+        voice_path.write_bytes(raw)
+    else:
+        sample_rate_match = re.search(r"rate=(\d+)", mime)
+        sample_rate = int(sample_rate_match.group(1)) if sample_rate_match else 24000
+        with wave.open(str(voice_path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(sample_rate)
+            wf.writeframes(raw)
     return voice_path
 
 def make_music_and_sfx():
