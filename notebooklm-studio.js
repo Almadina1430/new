@@ -78,7 +78,7 @@
       ".sehnlm-title span{background:linear-gradient(90deg,#7bb7ff,#b3a5ff 65%,#e0c5ff);-webkit-background-clip:text;background-clip:text;color:transparent}",
       ".sehnlm-lead{max-width:760px;color:#aab9d5;font-size:14px;line-height:1.8;margin:17px 0 20px}",
       ".sehnlm-hero-actions{display:flex;flex-wrap:wrap;gap:10px}",
-      ".sehnlm-btn{border:1px solid rgba(138,169,230,.25);background:#15213b;color:#e6efff;border-radius:12px;padding:11px 15px;font:700 12px inherit;cursor:pointer;transition:.18s ease;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}",
+      ".sehnlm-btn{border:1px solid rgba(138,169,230,.25);background:#15213b;color:#e6efff;border-radius:12px;padding:11px 15px;font:700 12px 'Plus Jakarta Sans',Inter,Arial,sans-serif;cursor:pointer;transition:.18s ease;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}",
       ".sehnlm-btn:hover{transform:translateY(-1px);border-color:rgba(122,176,255,.7);background:#1b2b4b}",
       ".sehnlm-btn-primary{border-color:rgba(108,169,255,.65);background:linear-gradient(110deg,#2563eb,#5b55d9);color:#fff;box-shadow:0 9px 24px rgba(45,92,220,.24)}",
       ".sehnlm-btn-primary:hover{background:linear-gradient(110deg,#3479f3,#7164eb)}",
@@ -103,7 +103,7 @@
       ".sehnlm-card h3{margin:0;color:#edf4ff;font-size:15px;font-weight:850}",
       ".sehnlm-card p{color:#8ea2c8;font-size:11px;line-height:1.65;margin:7px 0 14px}",
       ".sehnlm-form{display:flex;gap:8px;margin-top:10px}",
-      ".sehnlm-input,.sehnlm-select,.sehnlm-textarea{width:100%;box-sizing:border-box;border:1px solid rgba(130,160,216,.22);border-radius:11px;background:#080f20;color:#e6efff;padding:11px 12px;font:500 12px inherit;outline:none;min-width:0}",
+      ".sehnlm-input,.sehnlm-select,.sehnlm-textarea{width:100%;box-sizing:border-box;border:1px solid rgba(130,160,216,.22);border-radius:11px;background:#080f20;color:#e6efff;padding:11px 12px;font:500 12px 'Plus Jakarta Sans',Inter,Arial,sans-serif;outline:none;min-width:0}",
       ".sehnlm-input:focus,.sehnlm-select:focus,.sehnlm-textarea:focus{border-color:#6ba3ff;box-shadow:0 0 0 3px rgba(75,129,232,.13)}",
       ".sehnlm-textarea{min-height:84px;resize:vertical}",
       ".sehnlm-label{display:block;color:#aabada;font-size:10px;font-weight:800;margin:15px 0 7px;letter-spacing:.04em}",
@@ -147,7 +147,7 @@
       "      <aside class='sehnlm-logo-panel'>",
       "        <img id='sehnlm-logo' class='sehnlm-logo-img' src='" + LOGO_URL + "' alt='Google Gemini Notebook official logo, formerly NotebookLM'>",
       "        <div class='sehnlm-logo-caption'>Google&#39;s source-grounded study workspace. Sign in with your own personal Google Account and keep your notebooks in your account.</div>",
-      "        <div class='sehnlm-logo-tag'>✦ Google AI study studio</div>",
+      "        <div class='sehnlm-logo-tag'>✦ Google free tier where available</div>",
       "      </aside>",
       "      <div class='sehnlm-hero-main'>",
       "        <div class='sehnlm-eyebrow'>Your personal AI learning workspace</div>",
@@ -278,7 +278,7 @@
     }
     if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
       setStatus("Google sign-in is still loading. Please click Connect with Google again in a moment.", "");
-      loadGoogleIdentity().then(connectGoogle).catch(function (error) { setStatus(error.message, "err"); });
+      loadGoogleIdentity().catch(function (error) { setStatus(error.message, "err"); });
       return;
     }
     try {
