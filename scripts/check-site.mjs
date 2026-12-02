@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const root = process.cwd();
+const read = (file) => readFileSync(resolve(root, file), "utf8");
+const html = read("index.html");
+const app = read("app.js");
+const quickCards = read("notebooklm-studio.js");
+const offlineAI = read("api/offline-ai.js");
+const sql = read("supabase/setup.sql");
+
+const scriptRefs = Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/gi))
+  .map((match) => match[1])
+  .filter((src) => src.startsWith("/") && !src.startsWith("//"));
+for (const src of scriptRefs) {
+  const file = resolve(root, src.replace(/^\//, "").split(/[?#]/)[0]);
+  assert.ok(existsSync(file), "Missing local script referenced by index.html: " + src);
+}
+
+assert.ok(html.includes("await window.SANAN.ready"));
+assert.ok(html.includes('await import("/app.js")'));
+assert.ok(html.includes("notebooklm-studio.js"));
+assert.ok(html.includes("unpkg.com/@supabase/supabase-js"));
+assert.ok(!html.includes("/vendor/supabase.js"));
+
+assert.ok(app.includes('[aiCount,setAiCount]=J.useState(3)'));
+for (const count of [1, 2, 3]) {
+  const label = count === 1 ? "1 item each" : count + " items each";
+  assert.ok(app.includes('value:' + count + ',children:"' + label + '"'), "Lecture form must offer " + label);
+}
+assert.ok(!/10 items each|15 items each|20 items each/.test(app));
+
+assert.ok(quickCards.includes("Quick Cards"));
+assert.ok(/Math\.max\(1, Math\.min\(3,/.test(offlineAI));
+assert.ok(/Users insert own data[\s\S]*?p\.blocked = false/.test(sql));
+assert.ok(/Users update own data[\s\S]*?p\.blocked = false/.test(sql));
+
+console.log("SANAN EDU HUB source checks passed.");
