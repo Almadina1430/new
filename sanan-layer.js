@@ -518,10 +518,11 @@
   if (configured) {
     var mo = new MutationObserver(renderSlot);
     document.addEventListener("DOMContentLoaded", function () { mo.observe(document.body, { childList: true, subtree: true }); renderSlot(); });
-    S.ready.then(function () {
-      if (!sb) return;
-      setTimeout(function () { if (startupNotice) whenBody(function () { toast(startupNotice[0], startupNotice[1]); }); }, 1200);
-    });
+   S.ready.then(function () {
+  if (!sb) return;
+  renderSlot();
+  setTimeout(function () { if (startupNotice) whenBody(function () { toast(startupNotice[0], startupNotice[1]); }); }, 1200);
+});
   }
   window.addEventListener("beforeunload", function () { if (userTimer) { clearTimeout(userTimer); saveUser(); } });
 })();
