@@ -81,30 +81,42 @@ function makeStudySet(prompt) {
     for (let i = 0; i < input.count; i++) selected.push({ sentence: "No transcript or detailed notes were supplied for this lecture.", term: input.topic, index: i });
   }
   const cards = selected.map((fact, index) => {
-    const term = keywords(fact.sentence, 3).join(" ") || input.topic;
+    const term = available ? keywords(fact.sentence, 3).join(" ") || input.topic : input.topic;
     const isDefinition = /\b(is defined as|is called|refers to|means)\b/i.test(fact.sentence);
     return {
       id: "fc_offline_" + Date.now() + "_" + index,
-      front: (isDefinition ? "What is " : "What does the lecture state about ") + truncate(term, 65) + "?" + (index >= facts.length && available ? " (review " + (index + 1) + ")" : ""),
-      back: truncate(fact.sentence, 260),
-      category: /\d|=|->/i.test(fact.sentence) ? "Formula or detail" : "Core concept",
+      front: available
+        ? (isDefinition ? "What is " : "What does the lecture state about ") + truncate(term, 65) + "?" + (index >= facts.length ? " (review " + (index + 1) + ")" : "")
+        : "What should you add to make accurate " + truncate(input.topic, 60) + " flashcards?",
+      back: available
+        ? truncate(fact.sentence, 260)
+        : "Add the lecture transcript or detailed class notes. This site can then build cards from the actual lesson content.",
+      category: available ? (/\d|=|->/i.test(fact.sentence) ? "Formula or detail" : "Core concept") : "Review prompt",
       difficulty: input.difficulty,
-      mnemonic: "Recall: " + (keywords(term, 3).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" • ") || "Review the key idea")
+      mnemonic: available
+        ? "Recall: " + (keywords(term, 3).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" • ") || "Review the key idea")
+        : "Start with the lecture notes."
     };
   });
   const uniqueAnswers = [...new Set(selected.map(f => truncate(f.sentence, 110)))];
   const quiz = Array.from({ length: input.quizCount }, (_, index) => {
     const fact = selected[index % selected.length];
-    const correct = truncate(fact.sentence, 110);
-    const distractors = uniqueAnswers.filter(answer => answer !== correct).slice(0, 3);
+    const correct = available ? truncate(fact.sentence, 110) : "A transcript or detailed lecture notes";
+    const distractors = available
+      ? uniqueAnswers.filter(answer => answer !== correct).slice(0, 3)
+      : ["An unrelated video", "Only the lecture title", "A random topic"];
     const generic = ["The supplied lecture notes do not state this.", "This is not explained in the supplied notes.", "The notes provide no evidence for this option."];
     while (distractors.length < 3) distractors.push(generic[distractors.length]);
     return {
       id: "qz_offline_" + Date.now() + "_" + index,
-      question: "Which statement matches the supplied lecture notes about " + truncate(input.topic, 55) + "?",
+      question: available
+        ? "Which statement matches the supplied lecture notes about " + truncate(input.topic, 55) + "?"
+        : "What is needed to create accurate flashcards for " + truncate(input.topic, 55) + "?",
       options: [correct, ...distractors],
       correctIndex: 0,
-      explanation: "This answer is taken from the supplied lecture text.",
+      explanation: available
+        ? "This answer is taken from the supplied lecture text."
+        : "The title alone does not contain enough lesson detail.",
       difficulty: input.difficulty,
       topicTag: truncate(input.topic, 55)
     };
