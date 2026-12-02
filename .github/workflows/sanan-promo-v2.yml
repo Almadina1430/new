@@ -1,6 +1,7 @@
 name: Render SANAN EDU HUB promotional video V2
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
