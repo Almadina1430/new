@@ -31,7 +31,9 @@ function studyInput(prompt) {
   const title = field(prompt, "Lecture title", "Topic") || "This lecture";
   const topic = field(prompt, "Topic", "Description") || title;
   const description = field(prompt, "Description", "Transcript/notes");
-  const transcript = field(prompt, "Transcript/notes", "Overall difficulty");
+  const transcriptValue = field(prompt, "Transcript/notes", "Overall difficulty");
+  const transcriptPlaceholder = /^Lecture presentation on .+?\\. Discussion of key methodologies, core formulas, practical examples, and future research directions\\.?$/i;
+  const transcript = transcriptPlaceholder.test(clean(transcriptValue)) ? "" : transcriptValue;
   const countMatch = String(prompt).match(/exactly\s+(\d+)\s+distinct flashcards\s+and exactly\s+(\d+)\s+distinct/i);
   const count = Math.max(5, Math.min(20, Number(countMatch && countMatch[1]) || 10));
   const quizCount = Math.max(5, Math.min(20, Number(countMatch && countMatch[2]) || count));
