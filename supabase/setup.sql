@@ -20,6 +20,13 @@ create table if not exists public.sanan_lectures (
   updated_at timestamptz not null default now()
 );
 
+-- Preserve the object path from older public video URLs before the bucket is made private.
+update public.sanan_lectures
+set video_path = regexp_replace(data->>'videoUrl', '^.*/sanan-media/([^?]+).*$','\\1')
+where video_path is null
+  and data ? 'videoUrl'
+  and data->>'videoUrl' like '%/storage/v1/object/%/sanan-media/%';
+
 create table if not exists public.sanan_user_data (
   user_id uuid primary key references auth.users(id) on delete cascade,
   stats jsonb,
