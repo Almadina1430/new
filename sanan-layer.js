@@ -33,6 +33,7 @@
     uploadVideo: uploadVideo,
     getVideoMetadata: getVideoMetadata,
     makeVideoThumbnail: makeVideoThumbnail,
+    uploadVideoThumbnail: uploadVideoThumbnail,
   });
   Object.defineProperty(S, "canEdit", { get: function () { return configured && S.isAdmin; } });
 
@@ -208,9 +209,10 @@
       var url = isFile ? URL.createObjectURL(source) : String(source || "");
       var video = document.createElement("video");
       var duration = null, thumbnail = null, timer = null, settled = false;
-      video.preload = "metadata";
+      video.preload = "auto";
       video.muted = true;
       video.playsInline = true;
+      if (!isFile && url && !url.startsWith("blob:") && !url.startsWith("data:")) video.crossOrigin = "anonymous";
       function capture() {
         if (thumbnail || !video.videoWidth || !video.videoHeight) return;
         try {
@@ -240,8 +242,8 @@
       });
       video.addEventListener("seeked", function () { capture(); finish(); });
       video.addEventListener("loadeddata", function () {
-        if (video.duration > 0 && video.duration <= 1) { capture(); finish(); }
-        else if (video.currentTime > 0) { capture(); finish(); }
+        capture();
+        finish();
       });
       video.addEventListener("error", finish);
       timer = setTimeout(finish, 10000);
@@ -255,6 +257,7 @@
   function strip(l) {
     var c = Object.assign({}, l);
     c.flashcards = (l.flashcards || []).map(function (f) { var r = Object.assign({}, f); delete r.mastered; return r; });
+    if (c.thumbnailPath) delete c.thumbnail;
     if (baseNotes[l.id] !== undefined) c.personalNotes = baseNotes[l.id];
     return c;
   }
@@ -314,6 +317,7 @@
       var videoPath = pathFromUrl(l.videoUrl);
       var sharedData = Object.assign({}, st);
       if (videoPath) delete sharedData.videoUrl; // Never expose a signed video URL through the public lecture catalogue.
+      if (sharedData.thumbnailPath) delete sharedData.thumbnail;
       var row = { id: l.id, title: l.title || "Untitled", data: sharedData, video_path: videoPath, updated_at: new Date().toISOString() };
       if (remoteIds.has(l.id)) existing.push(row); else { row.sort_order = sortKey(l.id); fresh.push(row); }
       done.push({ id: l.id, js: js, notes: st.personalNotes });
@@ -378,7 +382,21 @@
     var rows = lec.data || [];
     rows.forEach(function (r) { remoteIds.add(r.id); });
     if (rows.length) {
-      var list = await Promise.all(rows.map(async function (r) { var item = Object.assign({}, r.data, { id: r.id }); if (r.video_path) { item.videoUrl = ""; if (session) { var signed = await sb.storage.from(BUCKET).createSignedUrl(r.video_path, 86400); if (!signed.error && signed.data) item.videoUrl = signed.data.signedUrl; } } return item; }));
+      var list = await Promise.all(rows.map(async function (r) {
+        var item = Object.assign({}, r.data, { id: r.id });
+        if (r.video_path) {
+          item.videoUrl = "";
+          if (session) {
+            var signed = await sb.storage.from(BUCKET).createSignedUrl(r.video_path, 86400);
+            if (!signed.error && signed.data) item.videoUrl = signed.data.signedUrl;
+          }
+        }
+        if (item.thumbnailPath && session) {
+          var thumb = await sb.storage.from(BUCKET).createSignedUrl(item.thumbnailPath, 86400);
+          if (!thumb.error && thumb.data) item.thumbnail = thumb.data.signedUrl;
+        }
+        return item;
+      }));
       list.forEach(function (l) { baseNotes[l.id] = l.personalNotes; });          // shared notes first…
       list.forEach(function (l) { baseStripped.set(l.id, JSON.stringify(strip(l))); }); // …then the comparison snapshot
       baselineReady = true;
@@ -396,6 +414,25 @@
   })();
 
   /* ------------------------------ uploads ------------------------------ */
+  async function uploadVideoThumbnail(dataUrl) {
+    if (!configured || !S.isAdmin) throw new Error("Only administrators can save video thumbnails.");
+    if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) throw new Error("The video thumbnail could not be created.");
+    var response = await fetch(dataUrl);
+    var blob = await response.blob();
+    if (!blob || !blob.size) throw new Error("The video thumbnail is empty.");
+    var extension = blob.type === "image/svg+xml" ? "svg" : "jpg";
+    var path = "thumbnails/" + Date.now() + "-" + Math.random().toString(36).slice(2, 9) + "." + extension;
+    var uploaded = await sb.storage.from(BUCKET).upload(path, blob, {
+      contentType: blob.type || (extension === "svg" ? "image/svg+xml" : "image/jpeg"),
+      cacheControl: "31536000",
+      upsert: false
+    });
+    if (uploaded.error) throw new Error(niceError(uploaded.error));
+    var signed = await sb.storage.from(BUCKET).createSignedUrl(path, 86400);
+    if (signed.error || !signed.data) throw new Error(niceError(signed.error || "Could not create a secure thumbnail link."));
+    return { path: path, url: signed.data.signedUrl };
+  }
+
   async function uploadVideo(file) {
     if (!configured) return URL.createObjectURL(file); // old local-only behaviour
     if (!S.isAdmin) throw new Error("Only administrators can upload videos.");
@@ -647,29 +684,54 @@
         var button = event.currentTarget;
         var candidates = r.data.filter(function (row) {
           var data = row.data || {};
-          var needsDuration = !data.duration || data.duration === "12:00";
-          var needsThumbnail = !data.thumbnail || String(data.thumbnail).indexOf("photo-1516321318423-f06f85e504b3") >= 0;
+          var needsDuration = !data.duration || data.duration === "12:00" || data.duration === "Duration unavailable";
+          var isGenericThumb = !data.thumbnail || String(data.thumbnail).indexOf("photo-1516321318423-f06f85e504f3") >= 0;
+          var needsThumbnail = isGenericThumb || !data.thumbnailPath;
           return (needsDuration || needsThumbnail) && (row.video_path || data.videoUrl);
         });
-        if (!candidates.length) return toast("All saved video details already look updated.");
+        if (!candidates.length) return toast("No video details need fixing.");
         button.disabled = true;
         var updated = 0, skipped = 0;
         for (var i = 0; i < candidates.length; i++) {
           var row = candidates[i], data = row.data || {};
           button.textContent = "Fixing video " + (i + 1) + " of " + candidates.length + "…";
           try {
-            var videoUrl = data.videoUrl || "";
+            var info;
             if (row.video_path) {
-              var signed = await sb.storage.from(BUCKET).createSignedUrl(row.video_path, 3600);
-              if (signed.error || !signed.data) throw signed.error || new Error("Could not access uploaded video.");
-              videoUrl = signed.data.signedUrl;
+              var downloaded = await sb.storage.from(BUCKET).download(row.video_path);
+              if (downloaded.error || !downloaded.data) throw downloaded.error || new Error("Could not download the saved video for thumbnail capture.");
+              info = await getVideoMetadata(downloaded.data, "direct");
+            } else {
+              info = await getVideoMetadata(data.videoUrl || "", data.videoType === "youtube" ? "youtube" : "direct");
             }
-            var info = await getVideoMetadata(videoUrl, data.videoType === "youtube" ? "youtube" : "direct");
+
             var nextData = Object.assign({}, data);
-            if (!data.duration || data.duration === "12:00") nextData.duration = info.duration || "Duration unavailable";
-            if (!data.thumbnail || String(data.thumbnail).indexOf("photo-1516321318423-f06f85e504b3") >= 0) {
-              nextData.thumbnail = info.thumbnail || makeVideoThumbnail(row.title, data.topic);
+            if (needsDurationForRepair(data.duration)) nextData.duration = info.duration || "Duration unavailable";
+
+            var oldThumb = String(data.thumbnail || "");
+            var thumbNeedsRepair = !oldThumb || oldThumb.indexOf("photo-1516321318423-f06f85e504f3") >= 0 || !data.thumbnailPath;
+            if (thumbNeedsRepair) {
+              var thumbValue = info.thumbnail;
+              if (thumbValue && thumbValue.startsWith("data:image/")) {
+                var uploadedThumb = await uploadVideoThumbnail(thumbValue);
+                nextData.thumbnailPath = uploadedThumb.path;
+                nextData.thumbnail = uploadedThumb.url;
+              } else if (thumbValue && /^https?:\/\//i.test(thumbValue)) {
+                nextData.thumbnail = thumbValue;
+                delete nextData.thumbnailPath;
+              } else {
+                var designed = makeVideoThumbnail(row.title, data.topic);
+                try {
+                  var generatedThumb = await uploadVideoThumbnail(designed);
+                  nextData.thumbnailPath = generatedThumb.path;
+                  nextData.thumbnail = generatedThumb.url;
+                } catch (_) {
+                  nextData.thumbnail = designed;
+                }
+              }
             }
+
+            if (!nextData.duration && info.duration) nextData.duration = info.duration;
             var saved = await sb.from("sanan_lectures").update({ data: nextData, updated_at: new Date().toISOString() }).eq("id", row.id);
             if (saved.error) throw saved.error;
             updated++;
@@ -683,6 +745,9 @@
         toast("Updated " + updated + " video(s). Could not update " + skipped + ".");
         if (updated) setTimeout(function () { location.reload(); }, 1000);
       }});
+      function needsDurationForRepair(value) {
+        return !value || value === "12:00" || value === "Duration unavailable";
+      }
       holder.appendChild(fixMedia);
       if (!r.data.length) {
         holder.appendChild(h("div", { class: "sn-msg ok", text: "The database has no lectures yet, so visitors currently see the built-in sample lectures. Add your own, or copy the samples into the database:" }));
