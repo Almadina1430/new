@@ -1,0 +1,35 @@
+name: Website source checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check config.js
+          node --check sanan-layer.js
+          node --check resources.js
+          node --check muslim-archives.js
+          node --check notebooklm-studio.js
+          node --check api/ai.js
+          node --check api/offline-ai.js
+          node --check scripts/generate-muslim-archive.mjs
+      - name: Check website assets and feature limits
+        run: node scripts/check-site.mjs
