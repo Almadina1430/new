@@ -153,7 +153,7 @@
     var id = overlay.querySelector("#sfc-lecture").value;
     if (!id) return;
     var lecture = getLectures().find(function (item, index) {
-      return String(item && item.id == null ? index : item.id) === id;
+      return String(item && item.id != null ? item.id : index) === id;
     });
     if (!lecture) return;
     overlay.querySelector("#sfc-topic").value = lecture.title || lecture.topic || "";
@@ -299,10 +299,10 @@
       ? "sfc-nav flex flex-col items-center gap-0.5 text-[10px] font-semibold py-1 px-1.5 rounded-lg text-slate-400 hover:text-cyan-300"
       : "sfc-nav flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/40";
     button.setAttribute("aria-label", "Open in-site flashcards");
-    button.setAttribute("title", "AI Flashcards");
+    button.setAttribute("title", "Flashcards");
     button.innerHTML = mobile
       ? "<span style='font-size:17px;line-height:18px'>▤</span><span>Flashcards</span>"
-      : "<span style='width:18px;height:18px;border-radius:6px;background:linear-gradient(145deg,#0891b2,#6366f1);display:grid;place-items:center;color:white;font-size:12px'>▤</span><span>AI Flashcards</span>";
+      : "<span style='width:18px;height:18px;border-radius:6px;background:linear-gradient(145deg,#0891b2,#6366f1);display:grid;place-items:center;color:white;font-size:12px'>▤</span><span>Flashcards</span>";
     button.addEventListener("click", showPage);
     return button;
   }
