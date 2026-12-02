@@ -54,7 +54,8 @@ These rules are enforced by Supabase itself, not just hidden buttons.
 - [ ] Logged out: lectures visible, no "Add" buttons, "Sign in" button shown
 - [ ] Create a test member account → sign in works, no admin buttons
 - [ ] Member writes a study note → refresh → note is still there; admin does NOT see it
-- [ ] Admin: Add Lecture (YouTube link) → refresh / other browser → lecture is there
+- [ ] Admin: Add Lecture (YouTube link) → choose 1, 2, or 3 study items → refresh / other browser → lecture and requested study set are there
+- [ ] Quick Cards: paste notes, generate 1 card, then repeat with 2 and 3 cards. Confirm the exact number appears and Reveal answer works.
 - [ ] Admin: Upload a small MP4 (≤ 50 MB) → plays after refresh
 - [ ] Admin panel → delete a lecture → gone (and its video removed)
 - [ ] Admin panel → Members → change a role / block a test member
@@ -66,20 +67,22 @@ These rules are enforced by Supabase itself, not just hidden buttons.
 - Until you add your first lecture, visitors see the 3 built-in sample lectures. Admin panel → "Import sample lectures" copies them into the database if you want them.
 
 ## What changed in the code
-- `index.html` – same design; the app bundle moved to `app.js`, and 3 small scripts load first.
-- `sanan-layer.js` – NEW: all Supabase logic (login, admin, sync, uploads, members).
-- `config.js` – NEW: Supabase URL + publishable key.
-- `app.js` – the original compiled app with 9 tiny patches (admin-only buttons, real video upload).
-- `api/ai.js` – NEW: optional AI backend.
-- `supabase/setup.sql` – NEW: database, storage, security rules.
-- `vendor/supabase.js` – Supabase client library v2.119.0 (self-hosted, no CDN).
+- `index.html` – loads the app, Supabase client, account layer, resources, archives, and Quick Cards.
+- `sanan-layer.js` – Supabase login, admin controls, lecture sync, private progress, and secure uploads.
+- `config.js` – public Supabase URL and publishable key.
+- `app.js` – the compiled learning app, including the built-in AI Flashcards and quiz tabs.
+- `notebooklm-studio.js` – the separate in-site Quick Cards tool for creating 1, 2, or 3 cards from supplied notes.
+- `api/ai.js` and `api/offline-ai.js` – authenticated offline study generation. No AI provider key is required.
+- `supabase/setup.sql` – database, storage, and row-level security policies.
+- Supabase JS loads from jsDelivr with an unpkg fallback. The site no longer requests a missing local `vendor/supabase.js` file.
 
 ## 7. In-site flashcards
 
-The **Flashcards** item in the website navigation opens a study tool inside SANAN EDU HUB. It does not redirect students to another website.
+The **Quick Cards** item beside the built-in **AI Flashcards** tab opens a separate notes-based study tool inside SANAN EDU HUB. It does not redirect students to another website.
 
 - Students can select a lecture already saved on the website, paste notes or a transcript, or load a .txt / .md / .csv text file.
 - Students choose to create 1, 2, or 3 flashcards.
+- The lecture upload form also offers 1, 2, or 3 study items. Its default is 3, matching the offline generator limit.
 - The free generator extracts study points from the supplied notes. It does not need a Gemini, NotebookLM, OpenAI, or Anthropic API key.
 - The generator needs actual notes or a transcript. It cannot watch a video or transcribe its audio automatically.
 - PDF and direct YouTube processing are not included in this flashcard-only tool.
