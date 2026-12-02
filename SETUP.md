@@ -24,13 +24,21 @@ Open your live site → **Sign in → Create account** with `hasnankhan5032@gmai
 You are made admin automatically (you will see **ADMIN**, the green **Add Lecture Video** button and the **Admin panel**).
 If you already had an account with that email, step 1 already promoted it – just sign in again.
 
-## 6. (Optional) Real AI for tutor / flashcards / quizzes
-Without this the site still works and shows its built-in sample answers.
-Vercel → Project → Settings → Environment Variables, add:
-- `SUPABASE_PUBLISHABLE_KEY` – same publishable key as step 3
-- `ANTHROPIC_API_KEY` – from console.anthropic.com (pay-as-you-go)
-- `SUPABASE_URL` – already added ✓
-Redeploy. Only signed-in, non-blocked members can use the AI, so strangers can't spend your credit.
+## 6. AI study features (no AI provider key required)
+The AI tutor, lecture flashcards, and quizzes now run in offline mode. They do not require a Gemini, Anthropic, or OpenAI API key, and no AI billing account is needed.
+
+Keep these existing Supabase environment variables in Vercel so the server can verify member sign-ins:
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY` – the same public key used in `config.js`
+
+No `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, or other AI provider key is needed. Vercel should redeploy automatically after the code changes.
+
+Offline-mode limits:
+- Flashcards and quizzes are extracted from the lecture transcript or notes supplied with the video.
+- The site cannot watch a YouTube/MP4 video or transcribe its audio automatically in this mode.
+- When no transcript or notes exist, it creates clearly labelled title-based review prompts instead of pretending they are fact-checked cards.
+- The research panel creates an offline study brief. It does not perform live web searches or verify recent information.
+- The tutor answers from supplied lecture notes and tells students when the notes do not contain an answer.
 
 ## What each person can do
 | | Visitor | Member | Admin |
