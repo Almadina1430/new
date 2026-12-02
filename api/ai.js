@@ -9,8 +9,14 @@ export default async function handler(req, res) {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const anthropicKey = process.env.ANTHROPIC_API_KEY;
-  if (!token || !supabaseUrl || !supabaseKey || !anthropicKey) {
-    return res.status(401).json({ error: "Sign-in or server configuration required." });
+  if (!token) {
+    return res.status(401).json({ error: "Please sign in before using AI features." });
+  }
+  if (!supabaseUrl || !supabaseKey) {
+    return res.status(503).json({ error: "The AI server is missing its Supabase configuration. Check the Vercel environment variables." });
+  }
+  if (!anthropicKey) {
+    return res.status(503).json({ error: "AI is not configured yet. Add ANTHROPIC_API_KEY in Vercel Settings, Environment Variables, then redeploy the website." });
   }
   try {
     const userRes = await fetch(supabaseUrl + "/auth/v1/user", {
@@ -47,7 +53,13 @@ export default async function handler(req, res) {
       })
     });
     const payload = await aiRes.json();
-    if (!aiRes.ok) return res.status(502).json({ error: "AI provider request failed." });
+    if (!aiRes.ok) {
+      const detail = payload && payload.error && payload.error.message;
+      const message = detail
+        ? "AI provider error: " + String(detail).slice(0, 400)
+        : "AI provider request failed (HTTP " + aiRes.status + ").";
+      return res.status(502).json({ error: message });
+    }
     const text = (payload.content || []).filter(x => x.type === "text").map(x => x.text).join("\n");
     return res.status(200).json({ text });
   } catch (e) {
