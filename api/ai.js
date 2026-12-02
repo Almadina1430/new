@@ -64,7 +64,7 @@ export default async function handler(req, res) {
 
     const generationConfig = {
       temperature: 0.25,
-      maxOutputTokens: 16384,
+      maxOutputTokens: 8192,
       thinkingConfig: { thinkingLevel: "MINIMAL" }
     };
     if (wantsJson) generationConfig.responseMimeType = "application/json";
