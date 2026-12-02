@@ -1,4 +1,5 @@
 name: Render SANAN EDU HUB promotional video V2
+run-name: SANAN EDU HUB V2 render
 
 on:
   workflow_dispatch:
