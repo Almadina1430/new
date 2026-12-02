@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://new-omega-five-24.vercel.app/sitemap.xml
