@@ -27,6 +27,8 @@ export default async function handler(req, res) {
     if (!profiles.length || profiles[0].blocked) return res.status(403).json({ error: "This account cannot use AI features." });
     const messages = req.body && Array.isArray(req.body.messages) ? req.body.messages : [];
     if (!messages.length || messages.length > 20) return res.status(400).json({ error: "Provide 1 to 20 messages." });
+    const totalChars = messages.reduce((sum, m) => sum + String((m && m.content) || "").length, 0);
+    if (totalChars > 30000) return res.status(413).json({ error: "This AI request is too long. Please shorten the text and try again." });
     const safeMessages = messages.map(m => ({
       role: m.role === "assistant" ? "assistant" : "user",
       content: String(m.content || "").slice(0, 12000)
@@ -39,7 +41,7 @@ export default async function handler(req, res) {
         "anthropic-version": "2023-06-01"
       },
       body: JSON.stringify({
-        model: "claude-3-5-sonnet-20241022",
+        model: "claude-haiku-5-5",
         max_tokens: 8000,
         messages: safeMessages
       })
