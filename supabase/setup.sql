@@ -66,6 +66,25 @@ create trigger sanan_auth_user_created
 after insert on auth.users
 for each row execute procedure public.sanan_handle_new_user();
 
+-- Create profiles for accounts that existed before this setup was run.
+insert into public.sanan_profiles(id,email,full_name,role)
+select
+  u.id,
+  u.email,
+  coalesce(u.raw_user_meta_data->>'full_name', split_part(coalesce(u.email,''),'@',1)),
+  case when lower(coalesce(u.email,'')) = 'hasnankhan5032@gmail.com' then 'admin' else 'member' end
+from auth.users u
+on conflict (id) do update
+set email = excluded.email,
+    full_name = coalesce(public.sanan_profiles.full_name, excluded.full_name),
+    role = case when lower(coalesce(excluded.email,'')) = 'hasnankhan5032@gmail.com'
+                then 'admin' else public.sanan_profiles.role end;
+
+-- Remove any legacy signed/public video URL from the publicly readable JSON catalogue.
+update public.sanan_lectures
+set data = data - 'videoUrl'
+where video_path is not null and data ? 'videoUrl';
+
 create or replace function public.sanan_admin_set_role(target uuid, new_role text)
 returns void language plpgsql security definer
 set search_path = public
