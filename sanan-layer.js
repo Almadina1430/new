@@ -483,9 +483,22 @@
           return { text: await callAI(msgs) };
         };
         f.json = async function (prompt) {
-          var t = (await callAI([{ role: "user", content: prompt }])).replace(/```json|```/g, "");
-          var a = t.indexOf("{"), b = t.lastIndexOf("}");
-          return JSON.parse(a >= 0 ? t.slice(a, b + 1) : t);
+          function parseJson(text) {
+            var cleaned = String(text || "").replace(/```json|```/gi, "").trim();
+            var start = cleaned.indexOf("{"), end = cleaned.lastIndexOf("}");
+            if (start < 0 || end < start) throw new Error("The AI response did not contain a complete JSON object.");
+            return JSON.parse(cleaned.slice(start, end + 1));
+          }
+          var first = await callAI([{ role: "user", content: prompt }]);
+          try {
+            return parseJson(first);
+          } catch (parseError) {
+            var retry = await callAI([{
+              role: "user",
+              content: prompt + "\n\nIMPORTANT: Your previous response could not be parsed. Return one complete, valid JSON object only. Do not use markdown fences or add commentary."
+            }]);
+            return parseJson(retry);
+          }
         };
         return f;
       },
