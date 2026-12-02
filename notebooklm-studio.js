@@ -568,8 +568,14 @@
     if (feature) {
       setStatus("Opening Google Notebook. Choose your notebook, then select " + (labels[feature] || "your study tool") + " in the Studio panel. Google completes generation in its own interface.", "");
     }
-    var win = window.open(NOTEBOOK_HOME, "_blank", "noopener,noreferrer");
-    if (!win) setStatus("Your browser blocked the new tab. Allow pop-ups for this website, then press Open Google Notebook again.", "err");
+    var link = document.createElement("a");
+    link.href = NOTEBOOK_HOME;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   }
 
   function handleOverlayClick(event) {
