@@ -1,0 +1,2 @@
+FAILED
+GEMINI_API_KEY secret is missing from GitHub Actions. No robotic fallback voice will be used.
