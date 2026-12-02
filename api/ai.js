@@ -61,7 +61,7 @@ export default async function handler(req, res) {
     // This endpoint is deliberately locked to a model with a published free tier.
     // There is no paid-model fallback or automatic billing upgrade.
     const aiRes = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
