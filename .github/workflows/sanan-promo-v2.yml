@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: sanan-promo-v2-render
+  group: sanan-promo-v2-render-latest
   cancel-in-progress: true
 
 jobs:
