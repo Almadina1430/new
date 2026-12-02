@@ -31,6 +31,8 @@
     ready: null,
     toast: toast,
     uploadVideo: uploadVideo,
+    getVideoMetadata: getVideoMetadata,
+    makeVideoThumbnail: makeVideoThumbnail,
   });
   Object.defineProperty(S, "canEdit", { get: function () { return configured && S.isAdmin; } });
 
@@ -81,6 +83,172 @@
     if (/already registered/i.test(m)) return "An account with this email already exists. Try signing in.";
     if (/row-level security|violates row-level/i.test(m)) return "You don't have permission to do that.";
     return m;
+  }
+
+  /* ---------------------- video metadata and thumbnails ---------------------- */
+  var youtubeApiPromise = null;
+  function youtubeVideoId(url) {
+    var match = String(url || "").match(/(?:youtu\\.be\\/|youtube\\.com\\/(?:watch\\?v=|embed\\/|shorts\\/|live\\/))([A-Za-z0-9_-]{11})/);
+    return match ? match[1] : null;
+  }
+  function formatVideoDuration(seconds) {
+    if (!Number.isFinite(seconds) || seconds <= 0) return null;
+    var total = Math.floor(seconds);
+    var hours = Math.floor(total / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    var secs = total % 60;
+    return hours
+      ? hours + ":" + String(minutes).padStart(2, "0") + ":" + String(secs).padStart(2, "0")
+      : minutes + ":" + String(secs).padStart(2, "0");
+  }
+  function makeVideoThumbnail(title, topic) {
+    function xml(value) {
+      return String(value || "").replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c];
+      });
+    }
+    var seed = String(title || "Lecture") + String(topic || "");
+    var hash = 0;
+    for (var i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    var hue = hash % 360;
+    var first = xml(String(title || "Lecture").slice(0, 34));
+    var second = xml(String(topic || "SANAN EDU HUB").slice(0, 42));
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(' + hue + ',70%,22%)"/><stop offset="1" stop-color="#07111f"/></linearGradient></defs>' +
+      '<rect width="480" height="270" fill="url(#g)"/><circle cx="420" cy="38" r="110" fill="hsl(' + ((hue + 45) % 360) + ',80%,55%)" opacity=".16"/>' +
+      '<path d="M0 220 L480 90 L480 270 L0 270Z" fill="#020617" opacity=".42"/>' +
+      '<rect x="28" y="32" width="5" height="202" rx="2" fill="#67e8f9"/>' +
+      '<text x="52" y="66" fill="#67e8f9" font-family="Arial,sans-serif" font-size="13" font-weight="700" letter-spacing="2">SANAN EDU HUB</text>' +
+      '<text x="52" y="132" fill="#f8fafc" font-family="Arial,sans-serif" font-size="25" font-weight="700" textLength="390" lengthAdjust="spacingAndGlyphs">' + first + '</text>' +
+      '<text x="52" y="166" fill="#cbd5e1" font-family="Arial,sans-serif" font-size="14" textLength="370" lengthAdjust="spacingAndGlyphs">' + second + '</text>' +
+      '<text x="52" y="225" fill="#94a3b8" font-family="Arial,sans-serif" font-size="11" letter-spacing="2">LECTURE VIDEO</text></svg>';
+    return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+  }
+  function ensureYouTubeApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve(true);
+    if (youtubeApiPromise) return youtubeApiPromise;
+    youtubeApiPromise = new Promise(function (resolve) {
+      var settled = false;
+      var oldReady = window.onYouTubeIframeAPIReady;
+      function done(ok) {
+        if (settled) return;
+        settled = true;
+        resolve(!!ok);
+      }
+      window.onYouTubeIframeAPIReady = function () {
+        if (typeof oldReady === "function") { try { oldReady(); } catch (_) {} }
+        done(!!(window.YT && window.YT.Player));
+      };
+      var script = document.querySelector('script[src*="youtube.com/iframe_api"]');
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.onerror = function () { done(false); };
+        document.head.appendChild(script);
+      }
+      setTimeout(function () { done(!!(window.YT && window.YT.Player)); }, 10000);
+    });
+    return youtubeApiPromise;
+  }
+  async function getYouTubeDuration(url) {
+    var id = youtubeVideoId(url);
+    if (!id || !(await ensureYouTubeApi())) return null;
+    return new Promise(function (resolve) {
+      var host = document.createElement("div");
+      host.style.cssText = "position:fixed;left:-10000px;top:0;width:200px;height:200px;overflow:hidden";
+      document.body.appendChild(host);
+      var player = null, timer = null, settled = false;
+      function finish(seconds) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        var value = formatVideoDuration(seconds);
+        try { if (player && player.destroy) player.destroy(); } catch (_) {}
+        if (host.parentNode) host.parentNode.removeChild(host);
+        resolve(value);
+      }
+      function poll() {
+        if (settled) return;
+        try {
+          var duration = player && player.getDuration ? player.getDuration() : 0;
+          if (duration > 0) return finish(duration);
+        } catch (_) {}
+        timer = setTimeout(poll, 500);
+      }
+      timer = setTimeout(function () { finish(null); }, 10000);
+      try {
+        player = new window.YT.Player(host, {
+          width: "200",
+          height: "200",
+          videoId: id,
+          playerVars: { controls: 0, playsinline: 1, rel: 0 },
+          events: {
+            onReady: function (event) {
+              try { event.target.cueVideoById(id); } catch (_) {}
+              poll();
+            },
+            onStateChange: poll,
+            onError: function () { finish(null); }
+          }
+        });
+      } catch (_) { finish(null); }
+    });
+  }
+  async function getVideoMetadata(source, type) {
+    if (type === "youtube") {
+      var id = youtubeVideoId(source);
+      var duration = await getYouTubeDuration(source);
+      return {
+        duration: duration,
+        thumbnail: id ? "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" : null
+      };
+    }
+    return new Promise(function (resolve) {
+      var isFile = source && typeof source !== "string" && typeof source.size === "number";
+      var url = isFile ? URL.createObjectURL(source) : String(source || "");
+      var video = document.createElement("video");
+      var duration = null, thumbnail = null, timer = null, settled = false;
+      video.preload = "metadata";
+      video.muted = true;
+      video.playsInline = true;
+      function capture() {
+        if (thumbnail || !video.videoWidth || !video.videoHeight) return;
+        try {
+          var canvas = document.createElement("canvas");
+          var width = 480;
+          var height = Math.max(1, Math.round(width * video.videoHeight / video.videoWidth));
+          canvas.width = width;
+          canvas.height = height;
+          var ctx = canvas.getContext("2d");
+          ctx.drawImage(video, 0, 0, width, height);
+          thumbnail = canvas.toDataURL("image/jpeg", 0.68);
+        } catch (_) { thumbnail = null; }
+      }
+      function finish() {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { video.pause(); video.removeAttribute("src"); video.load(); } catch (_) {}
+        if (isFile) URL.revokeObjectURL(url);
+        resolve({ duration: duration, thumbnail: thumbnail });
+      }
+      video.addEventListener("loadedmetadata", function () {
+        duration = formatVideoDuration(video.duration);
+        if (video.duration > 1) {
+          try { video.currentTime = Math.min(1, video.duration / 2); } catch (_) {}
+        }
+      });
+      video.addEventListener("seeked", function () { capture(); finish(); });
+      video.addEventListener("loadeddata", function () {
+        if (video.duration > 0 && video.duration <= 1) { capture(); finish(); }
+        else if (video.currentTime > 0) { capture(); finish(); }
+      });
+      video.addEventListener("error", finish);
+      timer = setTimeout(finish, 10000);
+      if (!url) return finish();
+      video.src = url;
+      try { video.load(); } catch (_) { finish(); }
+    });
   }
 
   /* ----------------------- per-user progress overlay ----------------------- */
@@ -475,6 +643,47 @@
       if (r.error) throw r.error;
       holder.innerHTML = "";
       holder.appendChild(h("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.5", text: "To add a lecture or upload a video, close this panel and use the green “Add Lecture Video” button. Videos up to " + MAX_MB + " MB can be uploaded; for bigger ones, paste a YouTube link." }));
+      var fixMedia = h("button", { class: "sn-btn", type: "button", style: "margin:0 0 12px 0", text: "Fix existing video thumbnails and durations", onclick: async function (event) {
+        var button = event.currentTarget;
+        var candidates = r.data.filter(function (row) {
+          var data = row.data || {};
+          var needsDuration = !data.duration || data.duration === "12:00";
+          var needsThumbnail = !data.thumbnail || String(data.thumbnail).indexOf("photo-1516321318423-f06f85e504b3") >= 0;
+          return (needsDuration || needsThumbnail) && (row.video_path || data.videoUrl);
+        });
+        if (!candidates.length) return toast("All saved video details already look updated.");
+        button.disabled = true;
+        var updated = 0, skipped = 0;
+        for (var i = 0; i < candidates.length; i++) {
+          var row = candidates[i], data = row.data || {};
+          button.textContent = "Fixing video " + (i + 1) + " of " + candidates.length + "…";
+          try {
+            var videoUrl = data.videoUrl || "";
+            if (row.video_path) {
+              var signed = await sb.storage.from(BUCKET).createSignedUrl(row.video_path, 3600);
+              if (signed.error || !signed.data) throw signed.error || new Error("Could not access uploaded video.");
+              videoUrl = signed.data.signedUrl;
+            }
+            var info = await getVideoMetadata(videoUrl, data.videoType === "youtube" ? "youtube" : "direct");
+            var nextData = Object.assign({}, data);
+            if (!data.duration || data.duration === "12:00") nextData.duration = info.duration || "Duration unavailable";
+            if (!data.thumbnail || String(data.thumbnail).indexOf("photo-1516321318423-f06f85e504b3") >= 0) {
+              nextData.thumbnail = info.thumbnail || makeVideoThumbnail(row.title, data.topic);
+            }
+            var saved = await sb.from("sanan_lectures").update({ data: nextData, updated_at: new Date().toISOString() }).eq("id", row.id);
+            if (saved.error) throw saved.error;
+            updated++;
+          } catch (error) {
+            console.warn("[SANAN] video metadata update failed for " + row.id, error);
+            skipped++;
+          }
+        }
+        button.disabled = false;
+        button.textContent = "Fix existing video thumbnails and durations";
+        toast("Updated " + updated + " video(s). Could not update " + skipped + ".");
+        if (updated) setTimeout(function () { location.reload(); }, 1000);
+      }});
+      holder.appendChild(fixMedia);
       if (!r.data.length) {
         holder.appendChild(h("div", { class: "sn-msg ok", text: "The database has no lectures yet, so visitors currently see the built-in sample lectures. Add your own, or copy the samples into the database:" }));
         holder.appendChild(h("button", { class: "sn-btn", type: "button", style: "margin-top:10px", text: "Import sample lectures", onclick: async function () {
