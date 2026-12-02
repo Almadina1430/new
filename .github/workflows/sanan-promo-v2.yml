@@ -8,6 +8,7 @@ on:
       - main
     paths:
       - ".github/workflows/sanan-promo-v2.yml"
+      - "scripts/render_sanan_promo_v2.py"
 
 permissions:
   contents: write
@@ -33,11 +34,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
-          python -m pip install --disable-pip-version-check numpy pillow requests
+          python -m pip install --disable-pip-version-check numpy pillow requests edge-tts
 
-      - name: Generate natural AI narration and render animated video
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - name: Generate natural neural narration and render animated video
         run: python scripts/render_sanan_promo_v2.py
 
       - name: Record a readable status if rendering failed
