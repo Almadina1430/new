@@ -69,7 +69,7 @@
     return el;
   }
   function pathFromUrl(u) {
-    var m = /\\/storage\\/v1\\/object\\/(?:public|sign)\\/sanan-media\\/(.+?)(?:\\?|$)/.exec(u || "");
+    var m = /\/storage\/v1\/object\/(?:public|sign)\/sanan-media\/(.+?)(?:\?|$)/.exec(u || "");
     return m ? decodeURIComponent(m[1]) : null;
   }
   function sortKey(id) { var n = Number(String(id).split("_").pop()); return n > 1e12 ? n : Date.now(); }
