@@ -60,6 +60,15 @@ export default async function handler(req, res) {
 
     // This endpoint is deliberately locked to a model with a published free tier.
     // There is no paid-model fallback or automatic billing upgrade.
+    const wantsJson = messages.some(message => String((message && message.content) || "").includes("Return ONLY valid JSON"));
+
+    const generationConfig = {
+      temperature: 0.25,
+      maxOutputTokens: 16384,
+      thinkingConfig: { thinkingLevel: "MINIMAL" }
+    };
+    if (wantsJson) generationConfig.responseMimeType = "application/json";
+
     const aiRes = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
@@ -70,10 +79,7 @@ export default async function handler(req, res) {
         },
         body: JSON.stringify({
           contents,
-          generationConfig: {
-            temperature: 0.35,
-            maxOutputTokens: 8192
-          }
+          generationConfig
         })
       }
     );
@@ -87,7 +93,11 @@ export default async function handler(req, res) {
       return res.status(aiRes.status === 429 ? 429 : 502).json({ error: message });
     }
 
-    const text = (((payload.candidates || [])[0] || {}).content || {}).parts;
+    const candidate = (payload.candidates || [])[0] || {};
+    if (candidate.finishReason === "MAX_TOKENS") {
+      return res.status(502).json({ error: "The study set was too large for one AI response. Choose 10 or 15 items, or try again." });
+    }
+    const text = (candidate.content || {}).parts;
     const answer = Array.isArray(text)
       ? text.filter(part => typeof part.text === "string").map(part => part.text).join("\n")
       : "";
