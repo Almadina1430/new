@@ -1,2 +1,2 @@
-FAILED
-GEMINI_API_KEY secret is missing from GitHub Actions. No robotic fallback voice will be used.
+SUCCESS
+SANAN EDU HUB promotional video V2 built with Gemini natural-sounding TTS, original animated visuals, music and sound effects.
