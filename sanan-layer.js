@@ -143,7 +143,10 @@
     list.forEach(function (l) {
       var st = strip(l), js = JSON.stringify(st);
       if (baseStripped.get(l.id) === js) return;
-      var row = { id: l.id, title: l.title || "Untitled", data: st, video_path: pathFromUrl(l.videoUrl), updated_at: new Date().toISOString() };
+      var videoPath = pathFromUrl(l.videoUrl);
+      var sharedData = Object.assign({}, st);
+      if (videoPath) delete sharedData.videoUrl; // Never expose a signed video URL through the public lecture catalogue.
+      var row = { id: l.id, title: l.title || "Untitled", data: sharedData, video_path: videoPath, updated_at: new Date().toISOString() };
       if (remoteIds.has(l.id)) existing.push(row); else { row.sort_order = sortKey(l.id); fresh.push(row); }
       done.push({ id: l.id, js: js, notes: st.personalNotes });
     });
