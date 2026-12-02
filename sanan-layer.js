@@ -243,12 +243,32 @@
 
   /* --------------------------------- AI --------------------------------- */
   async function callAI(messages) {
-    if (!session) throw new Error("Sign in to use AI features");
     var cur = await sb.auth.getSession();
-    var tok = cur.data.session && cur.data.session.access_token;
-    var r = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ messages: messages }) });
-    if (!r.ok) throw new Error("AI unavailable (" + r.status + ")");
-    return (await r.json()).text || "";
+    var activeSession = cur.data && cur.data.session;
+    if (!activeSession || !activeSession.access_token) {
+      throw new Error("Please sign in again before using AI features.");
+    }
+    var r;
+    try {
+      r = await fetch("/api/ai", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + activeSession.access_token
+        },
+        body: JSON.stringify({ messages: messages })
+      });
+    } catch (e) {
+      throw new Error("Could not connect to SANAN AI. Check your internet connection and try again.");
+    }
+    var payload = await r.json().catch(function () { return {}; });
+    if (!r.ok) {
+      throw new Error(payload.error || "AI request failed (HTTP " + r.status + ").");
+    }
+    if (!payload.text) {
+      throw new Error("The AI service returned an empty response. Please try again.");
+    }
+    return payload.text;
   }
   if (configured && !window.claude) {
     window.claude = {
