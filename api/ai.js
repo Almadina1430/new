@@ -1,0 +1,55 @@
+// Vercel serverless endpoint for authenticated SANAN EDU HUB AI requests.
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+  const auth = req.headers.authorization || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  if (!token || !supabaseUrl || !supabaseKey || !anthropicKey) {
+    return res.status(401).json({ error: "Sign-in or server configuration required." });
+  }
+  try {
+    const userRes = await fetch(supabaseUrl + "/auth/v1/user", {
+      headers: { apikey: supabaseKey, Authorization: "Bearer " + token }
+    });
+    if (!userRes.ok) return res.status(401).json({ error: "Your session has expired. Sign in again." });
+    const user = await userRes.json();
+    const profileRes = await fetch(
+      supabaseUrl + "/rest/v1/sanan_profiles?id=eq." + encodeURIComponent(user.id) + "&select=blocked",
+      { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } }
+    );
+    if (!profileRes.ok) return res.status(403).json({ error: "Unable to verify account permissions." });
+    const profiles = await profileRes.json();
+    if (!profiles.length || profiles[0].blocked) return res.status(403).json({ error: "This account cannot use AI features." });
+    const messages = req.body && Array.isArray(req.body.messages) ? req.body.messages : [];
+    if (!messages.length || messages.length > 20) return res.status(400).json({ error: "Provide 1 to 20 messages." });
+    const safeMessages = messages.map(m => ({
+      role: m.role === "assistant" ? "assistant" : "user",
+      content: String(m.content || "").slice(0, 12000)
+    }));
+    const aiRes = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": anthropicKey,
+        "anthropic-version": "2023-06-01"
+      },
+      body: JSON.stringify({
+        model: "claude-3-5-sonnet-20241022",
+        max_tokens: 1800,
+        messages: safeMessages
+      })
+    });
+    const payload = await aiRes.json();
+    if (!aiRes.ok) return res.status(502).json({ error: "AI provider request failed." });
+    const text = (payload.content || []).filter(x => x.type === "text").map(x => x.text).join("\n");
+    return res.status(200).json({ text });
+  } catch (e) {
+    console.error("SANAN AI error", e);
+    return res.status(500).json({ error: "AI request failed." });
+  }
+}
