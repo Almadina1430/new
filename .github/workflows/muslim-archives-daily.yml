@@ -15,7 +15,7 @@ jobs:
           node-version: "20"
       - name: Generate sourced daily entry
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node scripts/generate-muslim-archive.mjs
       - name: Publish to website
         run: |
