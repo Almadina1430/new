@@ -68,7 +68,11 @@
     }
     return el;
   }
-  function pathFromUrl(u) {\n    var m = /\\/storage\\/v1\\/object\\/(?:public|sign)\\/sanan-media\\/(.+?)(?:\\?|$)/.exec(u || "");\n    return m ? decodeURIComponent(m[1]) : null;\n  }\n  function sortKey(id) { var n = Number(String(id).split("_").pop()); return n > 1e12 ? n : Date.now(); }
+  function pathFromUrl(u) {
+    var m = /\\/storage\\/v1\\/object\\/(?:public|sign)\\/sanan-media\\/(.+?)(?:\\?|$)/.exec(u || "");
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function sortKey(id) { var n = Number(String(id).split("_").pop()); return n > 1e12 ? n : Date.now(); }
   function niceError(e) {
     var m = (e && (e.message || e.error_description)) || String(e || "Something went wrong");
     if (/relation .* does not exist|schema cache|PGRST20[45]/i.test(m)) return "The database is not set up yet. Run supabase/setup.sql in the Supabase SQL Editor.";
@@ -229,7 +233,9 @@
     var path = "videos/" + Date.now() + "-" + safe;
     var r = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || "video/mp4", cacheControl: "31536000", upsert: false });
     if (r.error) throw new Error(niceError(r.error));
-    var signed = await sb.storage.from(BUCKET).createSignedUrl(path, 86400);\n    if (signed.error || !signed.data) throw new Error(niceError(signed.error || "Could not create a secure video link."));\n    return signed.data.signedUrl;
+    var signed = await sb.storage.from(BUCKET).createSignedUrl(path, 86400);
+    if (signed.error || !signed.data) throw new Error(niceError(signed.error || "Could not create a secure video link."));
+    return signed.data.signedUrl;
   }
 
   /* --------------------------------- AI --------------------------------- */
