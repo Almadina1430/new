@@ -6,8 +6,12 @@
   "use strict";
 
   function start() {
+    if (!document.body) {
+      document.addEventListener("DOMContentLoaded", start, { once: true });
+      return;
+    }
     var S = window.SANAN;
-    if (!S || !S.sb || !document.body || document.getElementById("sanan-resources-launcher")) return;
+    if (!S || !S.sb || document.getElementById("sanan-resources-launcher")) return;
 
     var BUCKET = "sanan-media";
     var PREFIX = "resources";
@@ -203,13 +207,21 @@
           var open = el("button", "sr-btn", ext === "pdf" ? "Open PDF" : "View picture");
           open.type = "button";
           open.addEventListener("click", async function () {
+            var newTab = window.open("about:blank", "_blank");
+            if (!newTab) { alert("Please allow pop-ups for this website, then try again."); return; }
             open.disabled = true;
             open.textContent = "Opening…";
-            var signed = await S.sb.storage.from(BUCKET).createSignedUrl(PREFIX + "/" + item.name, 3600);
-            open.disabled = false;
-            open.textContent = ext === "pdf" ? "Open PDF" : "View picture";
-            if (signed.error || !signed.data) { alert(signed.error ? signed.error.message : "Could not open this file."); return; }
-            window.open(signed.data.signedUrl, "_blank", "noopener,noreferrer");
+            try {
+              var signed = await S.sb.storage.from(BUCKET).createSignedUrl(PREFIX + "/" + item.name, 3600);
+              if (signed.error || !signed.data) throw signed.error || new Error("Could not open this file.");
+              newTab.location.href = signed.data.signedUrl;
+            } catch (error) {
+              newTab.close();
+              alert(error.message || "Could not open this file.");
+            } finally {
+              open.disabled = false;
+              open.textContent = ext === "pdf" ? "Open PDF" : "View picture";
+            }
           });
           row.appendChild(open);
           if (S.isAdmin) {
