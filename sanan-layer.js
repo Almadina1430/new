@@ -1,0 +1,527 @@
+/* SANAN EDU HUB – Supabase layer
+ * Loads BEFORE the compiled app. It
+ *  1. fills the app's storage with shared lectures from Supabase,
+ *  2. syncs administrator changes back to Supabase,
+ *  3. keeps each member's notes / progress / stats private to them,
+ *  4. provides sign-in, account menu, admin panel (lectures + members),
+ *  5. uploads videos to Supabase Storage,
+ *  6. gives the AI features a working backend (/api/ai).
+ * Real security lives in Supabase Row Level Security (see supabase/setup.sql);
+ * hiding buttons here is only for convenience.
+ */
+(function () {
+  "use strict";
+
+  var CFG = window.SANAN_CONFIG || {};
+  var KEY_LEC = "sanan_edu_lectures";
+  var KEY_STATS = "sanan_edu_user_stats";
+  var KEY_PROG = "sanan_progress_local";
+  var BUCKET = "sanan-media";
+  var MAX_MB = Number(CFG.MAX_UPLOAD_MB) || 50;
+
+  var configured = !!(CFG.SUPABASE_URL && CFG.SUPABASE_KEY && String(CFG.SUPABASE_KEY).indexOf("PASTE_") !== 0 && window.supabase);
+  var rawSet = Storage.prototype.setItem;
+
+  var S = (window.SANAN = {
+    configured: configured,
+    isAdmin: false,
+    user: null,
+    profile: null,
+    sb: null,
+    ready: null,
+    toast: toast,
+    uploadVideo: uploadVideo,
+  });
+  Object.defineProperty(S, "canEdit", { get: function () { return !configured || S.isAdmin; } });
+
+  var sb = null;
+  var session = null;
+  var progress = { notes: {}, mastered: {} };
+  var baseStripped = new Map(); // lecture id -> JSON of last shared version
+  var baseNotes = {};           // lecture id -> shared "personalNotes" text
+  var remoteIds = new Set();
+  var baselineReady = false;
+  var pendingList = null, pushTimer = null, userTimer = null;
+  var startupNotice = null;
+
+  /* ------------------------------ helpers ------------------------------ */
+  function whenBody(fn) { if (document.body) fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  function jget(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function jset(k, v) { try { rawSet.call(localStorage, k, JSON.stringify(v)); } catch (e) {} }
+  function rdel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error("Server did not respond in time")); }, ms); })]);
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === "class") el.className = attrs[k];
+      else if (k === "text") el.textContent = attrs[k];
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) el.setAttribute(k, attrs[k]);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      el.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    }
+    return el;
+  }
+  function pathFromUrl(u) {
+    var m = /\/storage\/v1\/object\/public\/sanan-media\/(.+?)(?:\?|$)/.exec(u || "");
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function sortKey(id) { var n = Number(String(id).split("_").pop()); return n > 1e12 ? n : Date.now(); }
+  function niceError(e) {
+    var m = (e && (e.message || e.error_description)) || String(e || "Something went wrong");
+    if (/relation .* does not exist|schema cache|PGRST20[45]/i.test(m)) return "The database is not set up yet. Run supabase/setup.sql in the Supabase SQL Editor.";
+    if (/Invalid login/i.test(m)) return "Wrong email or password.";
+    if (/Email not confirmed/i.test(m)) return "Please confirm your email first (check your inbox), then sign in.";
+    if (/already registered/i.test(m)) return "An account with this email already exists. Try signing in.";
+    if (/row-level security|violates row-level/i.test(m)) return "You don't have permission to do that.";
+    return m;
+  }
+
+  /* ----------------------- per-user progress overlay ----------------------- */
+  function strip(l) {
+    var c = Object.assign({}, l);
+    c.flashcards = (l.flashcards || []).map(function (f) { var r = Object.assign({}, f); delete r.mastered; return r; });
+    if (baseNotes[l.id] !== undefined) c.personalNotes = baseNotes[l.id];
+    return c;
+  }
+  function overlay(list) {
+    return list.map(function (l) {
+      var c = Object.assign({}, l);
+      if (progress.notes[l.id] !== undefined) c.personalNotes = progress.notes[l.id];
+      c.flashcards = (l.flashcards || []).map(function (f) { return progress.mastered[f.id] ? Object.assign({}, f, { mastered: true }) : f; });
+      return c;
+    });
+  }
+  function extractProgress(list) {
+    var notes = {}, mastered = {};
+    list.forEach(function (l) {
+      if (l.id in baseNotes && l.personalNotes !== baseNotes[l.id]) notes[l.id] = l.personalNotes || "";
+      (l.flashcards || []).forEach(function (f) { if (f.mastered) mastered[f.id] = 1; });
+    });
+    return { notes: notes, mastered: mastered };
+  }
+
+  /* ----------------------- storage interception ----------------------- */
+  Storage.prototype.setItem = function (k, v) {
+    rawSet.call(this, k, v);
+    try { if (this === window.localStorage) onWrite(k, v); } catch (e) { console.warn("[SANAN]", e); }
+  };
+
+  function onWrite(k, v) {
+    if (!configured || !sb) return;
+    if (k === KEY_LEC) handleLectures(JSON.parse(v));
+    else if (k === KEY_STATS && session) scheduleUser();
+  }
+
+  function handleLectures(list) {
+    if (!Array.isArray(list)) return;
+    var p = extractProgress(list);
+    if (JSON.stringify(p) !== JSON.stringify(progress)) {
+      progress = p; jset(KEY_PROG, p);
+      if (session) scheduleUser();
+    }
+    if (!S.isAdmin) return;
+    if (!baselineReady) { // database was empty: treat the built-in samples as already "known"
+      list.forEach(function (l) { baseStripped.set(l.id, JSON.stringify(strip(l))); baseNotes[l.id] = l.personalNotes; });
+      baselineReady = true;
+      return;
+    }
+    pendingList = list;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushLectures, 700);
+  }
+
+  async function pushLectures() {
+    var list = pendingList || [];
+    var fresh = [], existing = [], done = [];
+    list.forEach(function (l) {
+      var st = strip(l), js = JSON.stringify(st);
+      if (baseStripped.get(l.id) === js) return;
+      var row = { id: l.id, title: l.title || "Untitled", data: st, video_path: pathFromUrl(l.videoUrl), updated_at: new Date().toISOString() };
+      if (remoteIds.has(l.id)) existing.push(row); else { row.sort_order = sortKey(l.id); fresh.push(row); }
+      done.push({ id: l.id, js: js, notes: st.personalNotes });
+    });
+    if (!done.length) return;
+    try {
+      if (existing.length) { var a = await sb.from("sanan_lectures").upsert(existing); if (a.error) throw a.error; }
+      if (fresh.length) { var b = await sb.from("sanan_lectures").upsert(fresh); if (b.error) throw b.error; }
+      done.forEach(function (d) { baseStripped.set(d.id, d.js); baseNotes[d.id] = d.notes; remoteIds.add(d.id); });
+      toast("Saved to the cloud ✓");
+    } catch (e) {
+      console.error("[SANAN] save failed", e);
+      toast("Could not save: " + niceError(e), "error");
+    }
+  }
+
+  function scheduleUser() { clearTimeout(userTimer); userTimer = setTimeout(saveUser, 1500); }
+  async function saveUser() {
+    if (!session) return;
+    var r = await sb.from("sanan_user_data").upsert({ user_id: session.user.id, stats: jget(KEY_STATS, null), progress: progress, updated_at: new Date().toISOString() });
+    if (r.error) console.warn("[SANAN] progress not saved", r.error.message);
+  }
+
+  /* ----------------------------- start-up ----------------------------- */
+  async function boot() {
+    sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    S.sb = sb;
+    sb.auth.onAuthStateChange(function (event) {
+      if (event === "PASSWORD_RECOVERY") whenBody(openReset);
+      if (event === "SIGNED_OUT" && session) location.reload();
+    });
+    var g = await sb.auth.getSession();
+    session = g.data && g.data.session;
+    if (session) S.user = session.user;
+
+    var res = await Promise.all([
+      sb.from("sanan_lectures").select("id,title,data,video_path,sort_order").order("sort_order", { ascending: false }),
+      session ? sb.from("sanan_profiles").select("*").eq("id", session.user.id).maybeSingle() : Promise.resolve(null),
+      session ? sb.from("sanan_user_data").select("stats,progress").eq("user_id", session.user.id).maybeSingle() : Promise.resolve(null),
+    ]);
+    var lec = res[0], prof = res[1], ud = res[2];
+
+    if (prof && prof.data) {
+      S.profile = prof.data;
+      if (prof.data.blocked) {
+        await sb.auth.signOut(); session = null; S.user = null; S.profile = null;
+        startupNotice = ["This account has been blocked by an administrator.", "error"];
+      } else S.isAdmin = prof.data.role === "admin";
+    } else if (session) {
+      startupNotice = ["Signed in, but no profile was found. Run supabase/setup.sql, then sign in again.", "error"];
+    }
+
+    var remoteProg = ud && ud.data && ud.data.progress;
+    progress = normProgress(session && remoteProg ? remoteProg : jget(KEY_PROG, null));
+    if (session && ud && ud.data && ud.data.stats) rawSet.call(localStorage, KEY_STATS, JSON.stringify(ud.data.stats));
+
+    if (lec.error) {
+      console.error("[SANAN] could not load lectures:", lec.error);
+      startupNotice = startupNotice || [niceError(lec.error), "error"];
+      return; // keep whatever the app had locally
+    }
+    var rows = lec.data || [];
+    rows.forEach(function (r) { remoteIds.add(r.id); });
+    if (rows.length) {
+      var list = rows.map(function (r) { return Object.assign({}, r.data, { id: r.id }); });
+      list.forEach(function (l) { baseNotes[l.id] = l.personalNotes; });          // shared notes first…
+      list.forEach(function (l) { baseStripped.set(l.id, JSON.stringify(strip(l))); }); // …then the comparison snapshot
+      baselineReady = true;
+      rawSet.call(localStorage, KEY_LEC, JSON.stringify(overlay(list)));
+    } else {
+      rdel(KEY_LEC); // let the app show its built-in sample lectures
+    }
+  }
+  function normProgress(p) { p = p || {}; return { notes: p.notes || {}, mastered: p.mastered || {} }; }
+
+  S.ready = (async function () {
+    if (!configured) { console.warn("[SANAN] Supabase is not configured – running in local-only mode. Edit config.js."); return; }
+    try { await withTimeout(boot(), 7000); }
+    catch (e) { console.error("[SANAN] start-up problem", e); startupNotice = ["Could not reach the server (" + niceError(e) + "). Showing offline data.", "error"]; }
+  })();
+
+  /* ------------------------------ uploads ------------------------------ */
+  async function uploadVideo(file) {
+    if (!configured) return URL.createObjectURL(file); // old local-only behaviour
+    if (!S.isAdmin) throw new Error("Only administrators can upload videos.");
+    if (file.size > MAX_MB * 1024 * 1024) throw new Error("This video is " + (file.size / 1048576).toFixed(0) + " MB. The limit is " + MAX_MB + " MB. Upload it to YouTube (unlisted) and paste the link instead.");
+    var safe = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(-80);
+    var path = "videos/" + Date.now() + "-" + safe;
+    var r = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || "video/mp4", cacheControl: "31536000", upsert: false });
+    if (r.error) throw new Error(niceError(r.error));
+    return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+
+  /* --------------------------------- AI --------------------------------- */
+  async function callAI(messages) {
+    if (!session) throw new Error("Sign in to use AI features");
+    var cur = await sb.auth.getSession();
+    var tok = cur.data.session && cur.data.session.access_token;
+    var r = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ messages: messages }) });
+    if (!r.ok) throw new Error("AI unavailable (" + r.status + ")");
+    return (await r.json()).text || "";
+  }
+  if (configured && !window.claude) {
+    window.claude = {
+      use: async function () {
+        var f = async function (input) {
+          var msgs = typeof input === "string" ? [{ role: "user", content: input }] : input;
+          return { text: await callAI(msgs) };
+        };
+        f.json = async function (prompt) {
+          var t = (await callAI([{ role: "user", content: prompt }])).replace(/```json|```/g, "");
+          var a = t.indexOf("{"), b = t.lastIndexOf("}");
+          return JSON.parse(a >= 0 ? t.slice(a, b + 1) : t);
+        };
+        return f;
+      },
+    };
+  }
+
+  /* =============================== UI =============================== */
+  var CSS = "\
+.sn-btn{display:inline-flex;align-items:center;gap:.4rem;padding:.5rem .8rem;border-radius:.75rem;font-weight:700;font-size:12px;line-height:1;font-family:inherit;cursor:pointer;border:1px solid rgba(34,211,238,.45);background:rgba(8,47,73,.5);color:#a5f3fc;transition:all .15s}\
+.sn-btn:hover{border-color:#67e8f9;box-shadow:0 0 16px rgba(6,182,212,.35)}\
+.sn-btn.sn-green{background:linear-gradient(90deg,#34d399,#22d3ee);color:#0f172a;border:0}\
+.sn-btn.sn-ghost{background:#0f172a;border-color:#1e293b;color:#cbd5e1}\
+.sn-btn.sn-danger{background:rgba(127,29,29,.35);border-color:rgba(248,113,113,.5);color:#fca5a5}\
+.sn-btn[disabled]{opacity:.5;cursor:default}\
+.sn-avatar{width:22px;height:22px;border-radius:999px;background:linear-gradient(135deg,#22d3ee,#a78bfa);color:#06101c;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px}\
+.sn-overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.8);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:14px;font-family:'Plus Jakarta Sans',system-ui,sans-serif}\
+.sn-modal{width:100%;max-width:420px;max-height:92vh;overflow:auto;background:#0a0e17;border:1px solid rgba(34,211,238,.35);border-radius:1rem;box-shadow:0 0 40px rgba(6,182,212,.2);color:#e2e8f0}\
+.sn-modal.sn-wide{max-width:860px}\
+.sn-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:#070a12;border-bottom:1px solid rgba(34,211,238,.18)}\
+.sn-head h2{margin:0;font-size:14px;font-weight:800}\
+.sn-body{padding:18px}\
+.sn-x{background:none;border:0;color:#94a3b8;font-size:20px;cursor:pointer;line-height:1}\
+.sn-lbl{display:block;font:600 11px 'JetBrains Mono',monospace;color:#94a3b8;margin:12px 0 5px}\
+.sn-in{width:100%;box-sizing:border-box;padding:.65rem .8rem;border-radius:.7rem;border:1px solid #1e293b;background:#060910;color:#e2e8f0;font-weight:500;font-size:14px;font-family:inherit;outline:none}\
+.sn-in:focus{border-color:#22d3ee;box-shadow:0 0 0 2px rgba(34,211,238,.18)}\
+.sn-tabs{display:flex;gap:6px;margin-bottom:6px}\
+.sn-tab{flex:1;padding:.55rem;border-radius:.6rem;border:1px solid #1e293b;background:#0f172a;color:#94a3b8;font-weight:700;font-size:12px;font-family:inherit;cursor:pointer}\
+.sn-tab.on{background:rgba(8,47,73,.6);border-color:rgba(34,211,238,.6);color:#67e8f9}\
+.sn-msg{margin-top:12px;padding:.6rem .75rem;border-radius:.6rem;font-size:12px;line-height:1.45}\
+.sn-msg.err{background:rgba(127,29,29,.3);border:1px solid rgba(248,113,113,.4);color:#fca5a5}\
+.sn-msg.ok{background:rgba(6,78,59,.35);border:1px solid rgba(52,211,153,.4);color:#6ee7b7}\
+.sn-link{background:none;border:0;color:#22d3ee;font-weight:600;font-size:12px;font-family:inherit;cursor:pointer;padding:0;margin-top:10px}\
+.sn-menu{position:fixed;z-index:90;min-width:230px;background:#0a0e17;border:1px solid rgba(34,211,238,.35);border-radius:.9rem;box-shadow:0 10px 40px rgba(0,0,0,.6);padding:12px;color:#e2e8f0;font-family:'Plus Jakarta Sans',system-ui,sans-serif}\
+.sn-menu .sn-btn{width:100%;justify-content:center;margin-top:8px}\
+.sn-badge{display:inline-block;padding:2px 8px;border-radius:999px;font:700 10px 'JetBrains Mono',monospace;border:1px solid}\
+.sn-badge.admin{color:#fcd34d;border-color:rgba(252,211,77,.5);background:rgba(120,53,15,.3)}\
+.sn-badge.member{color:#67e8f9;border-color:rgba(34,211,238,.4);background:rgba(8,47,73,.4)}\
+.sn-badge.blocked{color:#fca5a5;border-color:rgba(248,113,113,.5);background:rgba(127,29,29,.3)}\
+.sn-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #1e293b;border-radius:.7rem;background:#090d16;margin-bottom:8px}\
+.sn-row .grow{flex:1;min-width:0}.sn-row .t{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sn-row .s{font-size:11px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\
+.sn-sel{padding:.4rem .5rem;border-radius:.5rem;border:1px solid #1e293b;background:#060910;color:#e2e8f0;font-weight:600;font-size:12px;font-family:inherit}\
+.sn-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:200;max-width:92vw;padding:.65rem 1rem;border-radius:.8rem;background:#06101c;border:1px solid rgba(52,211,153,.5);color:#6ee7b7;font:600 12px 'Plus Jakarta Sans',system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)}\
+.sn-toast.error{border-color:rgba(248,113,113,.6);color:#fca5a5}\
+@media(max-width:640px){.sn-hide-sm{display:none}#sanan-auth-slot .sn-btn{padding:.42rem .5rem}.sn-modal{border-radius:.9rem}}";
+  var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+
+  var toastEl = null, toastTimer = null;
+  function toast(msg, kind) {
+    if (toastEl) toastEl.remove();
+    toastEl = h("div", { class: "sn-toast" + (kind === "error" ? " error" : ""), role: "status", text: msg });
+    document.body.appendChild(toastEl);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { if (toastEl) toastEl.remove(); }, kind === "error" ? 7000 : 2600);
+  }
+
+  function modal(title, wide, bodyEl, onClose) {
+    var ov = h("div", { class: "sn-overlay", role: "dialog", "aria-modal": "true", "aria-label": title });
+    function close() { ov.remove(); document.removeEventListener("keydown", esc_); if (onClose) onClose(); }
+    function esc_(e) { if (e.key === "Escape") close(); }
+    document.addEventListener("keydown", esc_);
+    ov.addEventListener("mousedown", function (e) { if (e.target === ov) close(); });
+    ov.appendChild(h("div", { class: "sn-modal" + (wide ? " sn-wide" : "") },
+      h("div", { class: "sn-head" }, h("h2", { text: title }), h("button", { class: "sn-x", "aria-label": "Close", onclick: close, text: "×" })),
+      h("div", { class: "sn-body" }, bodyEl)));
+    document.body.appendChild(ov);
+    var first = ov.querySelector("input,select,button.sn-btn"); if (first) setTimeout(function () { first.focus(); }, 30);
+    return { close: close, el: ov };
+  }
+
+  /* ---- sign in / create account / reset ---- */
+  function openAuth(initial) {
+    var mode = initial || "in";
+    var box = h("div"), m;
+    function render() {
+      box.innerHTML = "";
+      var msg = h("div");
+      var name = h("input", { class: "sn-in", type: "text", autocomplete: "name", placeholder: "Your name" });
+      var email = h("input", { class: "sn-in", type: "email", autocomplete: "email", placeholder: "you@example.com" });
+      var pass = h("input", { class: "sn-in", type: "password", autocomplete: mode === "up" ? "new-password" : "current-password", placeholder: mode === "up" ? "At least 8 characters" : "Your password" });
+      var go = h("button", { class: "sn-btn sn-green", style: "width:100%;justify-content:center;margin-top:16px;padding:.8rem", type: "button", text: mode === "up" ? "Create account" : "Sign in" });
+      function say(t, ok) { msg.innerHTML = ""; msg.appendChild(h("div", { class: "sn-msg " + (ok ? "ok" : "err"), text: t })); }
+      async function submit() {
+        var em = email.value.trim(), pw = pass.value;
+        if (!em || !pw) return say("Please enter your email and password.");
+        if (mode === "up" && pw.length < 8) return say("Password must be at least 8 characters.");
+        go.disabled = true; go.textContent = "Please wait…";
+        try {
+          if (mode === "up") {
+            var r = await sb.auth.signUp({ email: em, password: pw, options: { data: { full_name: name.value.trim() || em.split("@")[0] }, emailRedirectTo: location.origin } });
+            if (r.error) throw r.error;
+            if (r.data.session) return location.reload();
+            say("Account created! Check your email and click the confirmation link, then sign in.", true);
+          } else {
+            var r2 = await sb.auth.signInWithPassword({ email: em, password: pw });
+            if (r2.error) throw r2.error;
+            return location.reload();
+          }
+        } catch (e) { say(niceError(e)); }
+        go.disabled = false; go.textContent = mode === "up" ? "Create account" : "Sign in";
+      }
+      go.addEventListener("click", submit);
+      [email, pass, name].forEach(function (i) { i.addEventListener("keydown", function (e) { if (e.key === "Enter") submit(); }); });
+      var forgot = h("button", { class: "sn-link", type: "button", text: "Forgot password?", onclick: async function () {
+        var em = email.value.trim(); if (!em) return say("Type your email above first, then click “Forgot password?”.");
+        var r = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin });
+        r.error ? say(niceError(r.error)) : say("Password reset link sent. Check your email.", true);
+      } });
+      box.appendChild(h("div", { class: "sn-tabs" },
+        h("button", { class: "sn-tab" + (mode === "in" ? " on" : ""), type: "button", text: "Sign in", onclick: function () { mode = "in"; render(); } }),
+        h("button", { class: "sn-tab" + (mode === "up" ? " on" : ""), type: "button", text: "Create account", onclick: function () { mode = "up"; render(); } })));
+      if (mode === "up") { box.appendChild(h("label", { class: "sn-lbl", text: "FULL NAME" })); box.appendChild(name); }
+      box.appendChild(h("label", { class: "sn-lbl", text: "EMAIL" })); box.appendChild(email);
+      box.appendChild(h("label", { class: "sn-lbl", text: "PASSWORD" })); box.appendChild(pass);
+      box.appendChild(go); box.appendChild(msg);
+      if (mode === "in") box.appendChild(forgot);
+    }
+    render();
+    m = modal("Welcome to SANAN EDU HUB", false, box);
+  }
+
+  function openReset() {
+    var pw = h("input", { class: "sn-in", type: "password", autocomplete: "new-password", placeholder: "New password (8+ characters)" });
+    var msg = h("div");
+    var go = h("button", { class: "sn-btn sn-green", style: "width:100%;justify-content:center;margin-top:16px;padding:.8rem", text: "Save new password", onclick: async function () {
+      if (pw.value.length < 8) { msg.innerHTML = ""; return msg.appendChild(h("div", { class: "sn-msg err", text: "Password must be at least 8 characters." })); }
+      var r = await sb.auth.updateUser({ password: pw.value });
+      msg.innerHTML = "";
+      if (r.error) return msg.appendChild(h("div", { class: "sn-msg err", text: niceError(r.error) }));
+      msg.appendChild(h("div", { class: "sn-msg ok", text: "Password updated ✓" }));
+      setTimeout(function () { location.href = location.pathname; }, 900);
+    } });
+    modal("Choose a new password", false, h("div", null, h("label", { class: "sn-lbl", text: "NEW PASSWORD" }), pw, go, msg));
+  }
+
+  /* ---- header button + account menu ---- */
+  function renderSlot() {
+    var slot = document.getElementById("sanan-auth-slot");
+    if (!slot || !configured) return;
+    if (slot.firstChild && slot.getAttribute("data-sn") === (session ? "u" : "a") + (S.isAdmin ? "1" : "0")) return;
+    slot.innerHTML = "";
+    slot.setAttribute("data-sn", (session ? "u" : "a") + (S.isAdmin ? "1" : "0"));
+    if (!session) {
+      slot.appendChild(h("button", { class: "sn-btn", type: "button", onclick: function () { openAuth("in"); } }, "🔐 ", h("span", { text: "Sign in" })));
+      return;
+    }
+    var nm = (S.profile && S.profile.full_name) || (session.user.email || "").split("@")[0] || "Me";
+    var btn = h("button", { class: "sn-btn", type: "button", "aria-haspopup": "true" },
+      h("span", { class: "sn-avatar", text: nm.charAt(0).toUpperCase() }),
+      h("span", { class: "sn-hide-sm", text: nm.length > 14 ? nm.slice(0, 13) + "…" : nm }),
+      S.isAdmin ? h("span", { class: "sn-badge admin sn-hide-sm", text: "ADMIN" }) : null);
+    btn.addEventListener("click", function (e) { e.stopPropagation(); openMenu(btn, nm); });
+    slot.appendChild(btn);
+  }
+  var menuEl = null;
+  function openMenu(anchor, nm) {
+    if (menuEl) { menuEl.remove(); menuEl = null; return; }
+    var r = anchor.getBoundingClientRect();
+    menuEl = h("div", { class: "sn-menu", style: "top:" + (r.bottom + 8) + "px;right:" + Math.max(8, window.innerWidth - r.right) + "px" },
+      h("div", { style: "font-weight:800;font-size:13px", text: nm }),
+      h("div", { style: "font-size:11px;color:#94a3b8;margin:2px 0 6px;word-break:break-all", text: session.user.email }),
+      h("span", { class: "sn-badge " + (S.isAdmin ? "admin" : "member"), text: S.isAdmin ? "ADMINISTRATOR" : "MEMBER" }),
+      S.isAdmin ? h("button", { class: "sn-btn sn-green", type: "button", text: "⚙ Admin panel", onclick: function () { closeMenu(); openAdmin(); } }) : null,
+      h("button", { class: "sn-btn sn-ghost", type: "button", text: "Sign out", onclick: async function () {
+        await saveUser().catch(function () {});
+        await sb.auth.signOut(); rdel(KEY_STATS); rdel(KEY_PROG); location.reload();
+      } }));
+    document.body.appendChild(menuEl);
+    setTimeout(function () { document.addEventListener("click", closeMenu, { once: true }); }, 0);
+  }
+  function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+
+  /* ---- admin panel ---- */
+  function openAdmin() {
+    if (!S.isAdmin) return;
+    var changed = false, tab = "lectures";
+    var body = h("div");
+    var mm = modal("Admin panel", true, body, function () { if (changed) location.reload(); });
+    function tabs() {
+      return h("div", { class: "sn-tabs" },
+        h("button", { class: "sn-tab" + (tab === "lectures" ? " on" : ""), type: "button", text: "🎞 Lectures & media", onclick: function () { tab = "lectures"; draw(); } }),
+        h("button", { class: "sn-tab" + (tab === "members" ? " on" : ""), type: "button", text: "👥 Members", onclick: function () { tab = "members"; draw(); } }));
+    }
+    async function draw() {
+      body.innerHTML = ""; body.appendChild(tabs());
+      var holder = h("div", { style: "margin-top:12px" }, h("div", { class: "sn-msg ok", text: "Loading…" }));
+      body.appendChild(holder);
+      try { tab === "lectures" ? await drawLectures(holder) : await drawMembers(holder); }
+      catch (e) { holder.innerHTML = ""; holder.appendChild(h("div", { class: "sn-msg err", text: niceError(e) })); }
+    }
+    async function drawLectures(holder) {
+      var r = await sb.from("sanan_lectures").select("id,title,data,video_path,sort_order").order("sort_order", { ascending: false });
+      if (r.error) throw r.error;
+      holder.innerHTML = "";
+      holder.appendChild(h("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.5", text: "To add a lecture or upload a video, close this panel and use the green “Add Lecture Video” button. Videos up to " + MAX_MB + " MB can be uploaded; for bigger ones, paste a YouTube link." }));
+      if (!r.data.length) {
+        holder.appendChild(h("div", { class: "sn-msg ok", text: "The database has no lectures yet, so visitors currently see the built-in sample lectures. Add your own, or copy the samples into the database:" }));
+        holder.appendChild(h("button", { class: "sn-btn", type: "button", style: "margin-top:10px", text: "Import sample lectures", onclick: async function () {
+          var cur = jget(KEY_LEC, []), base = Date.now();
+          var rows = cur.map(function (l, i) { return { id: l.id, title: l.title, data: strip(l), video_path: pathFromUrl(l.videoUrl), sort_order: base - i * 1000 }; });
+          if (!rows.length) return toast("Open the site once as admin first, then try again.", "error");
+          var u = await sb.from("sanan_lectures").upsert(rows); if (u.error) return toast(niceError(u.error), "error");
+          changed = true; toast("Imported " + rows.length + " lectures ✓"); draw();
+        } }));
+        return;
+      }
+      r.data.forEach(function (row) {
+        var d = row.data || {}, kind = row.video_path ? "Uploaded video" : d.videoType === "youtube" ? "YouTube" : "Video link";
+        holder.appendChild(h("div", { class: "sn-row" },
+          h("div", { class: "grow" }, h("div", { class: "t", text: row.title }), h("div", { class: "s", text: (d.topic || "—") + " · " + kind })),
+          h("button", { class: "sn-btn sn-danger", type: "button", text: "Delete", onclick: async function (e) {
+            if (!confirm("Delete “" + row.title + "”" + (row.video_path ? " and its uploaded video" : "") + "? This cannot be undone.")) return;
+            e.target.disabled = true;
+            var del = await sb.from("sanan_lectures").delete().eq("id", row.id);
+            if (del.error) { e.target.disabled = false; return toast(niceError(del.error), "error"); }
+            if (row.video_path) await sb.storage.from(BUCKET).remove([row.video_path]);
+            remoteIds.delete(row.id); baseStripped.delete(row.id);
+            changed = true; toast("Deleted ✓"); draw();
+          } })));
+      });
+    }
+    async function drawMembers(holder) {
+      var r = await sb.from("sanan_profiles").select("id,email,full_name,role,blocked,created_at").order("created_at", { ascending: false });
+      if (r.error) throw r.error;
+      holder.innerHTML = "";
+      var q = h("input", { class: "sn-in", placeholder: "Search members by name or email…", style: "margin-bottom:10px" });
+      var list = h("div");
+      holder.appendChild(h("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:8px", text: r.data.length + " member" + (r.data.length === 1 ? "" : "s") + ". Blocked members lose access to AI features and cannot hold admin rights. To fully delete an account, remove it under Authentication → Users in Supabase." }));
+      holder.appendChild(q); holder.appendChild(list);
+      function paint() {
+        var f = q.value.trim().toLowerCase(); list.innerHTML = "";
+        r.data.filter(function (p) { return !f || (p.email || "").toLowerCase().indexOf(f) >= 0 || (p.full_name || "").toLowerCase().indexOf(f) >= 0; }).forEach(function (p) {
+          var me = p.id === session.user.id;
+          var sel = h("select", { class: "sn-sel", "aria-label": "Role", disabled: me ? "disabled" : false },
+            h("option", { value: "member", text: "Member" }), h("option", { value: "admin", text: "Admin" }));
+          sel.value = p.role;
+          sel.addEventListener("change", async function () {
+            var x = await sb.rpc("sanan_admin_set_role", { target: p.id, new_role: sel.value });
+            if (x.error) { sel.value = p.role; return toast(niceError(x.error), "error"); }
+            p.role = sel.value; toast("Role updated ✓");
+          });
+          var blk = h("button", { class: "sn-btn " + (p.blocked ? "sn-ghost" : "sn-danger"), type: "button", disabled: me ? "disabled" : false, text: p.blocked ? "Unblock" : "Block", onclick: async function () {
+            var x = await sb.rpc("sanan_admin_set_blocked", { target: p.id, is_blocked: !p.blocked });
+            if (x.error) return toast(niceError(x.error), "error");
+            p.blocked = !p.blocked; paint(); toast(p.blocked ? "Member blocked" : "Member unblocked");
+          } });
+          list.appendChild(h("div", { class: "sn-row" },
+            h("div", { class: "grow" },
+              h("div", { class: "t" }, (p.full_name || "(no name)") + (me ? "  (you)" : ""), " ", p.blocked ? h("span", { class: "sn-badge blocked", text: "BLOCKED" }) : null),
+              h("div", { class: "s", text: (p.email || "") + " · joined " + new Date(p.created_at).toLocaleDateString() })),
+            sel, blk));
+        });
+        if (!list.firstChild) list.appendChild(h("div", { class: "sn-msg ok", text: "No members match." }));
+      }
+      q.addEventListener("input", paint); paint();
+    }
+    draw();
+  }
+
+  /* ------------------------- wiring after the app loads ------------------------- */
+  if (configured) {
+    var mo = new MutationObserver(renderSlot);
+    document.addEventListener("DOMContentLoaded", function () { mo.observe(document.body, { childList: true, subtree: true }); renderSlot(); });
+    S.ready.then(function () {
+      if (!sb) return;
+      setTimeout(function () { if (startupNotice) whenBody(function () { toast(startupNotice[0], startupNotice[1]); }); }, 1200);
+    });
+  }
+  window.addEventListener("beforeunload", function () { if (userTimer) { clearTimeout(userTimer); saveUser(); } });
+})();
