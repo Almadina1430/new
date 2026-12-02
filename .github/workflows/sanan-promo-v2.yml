@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: sanan-promo-v2-render
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   render:
