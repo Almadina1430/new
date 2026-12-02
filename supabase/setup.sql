@@ -134,11 +134,31 @@ for select to authenticated using (user_id = auth.uid() and not exists (
 
 drop policy if exists "Users insert own data" on public.sanan_user_data;
 create policy "Users insert own data" on public.sanan_user_data
-for insert to authenticated with check (user_id = auth.uid());
+for insert to authenticated with check (
+  user_id = auth.uid()
+  and exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
+);
 
 drop policy if exists "Users update own data" on public.sanan_user_data;
 create policy "Users update own data" on public.sanan_user_data
-for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+for update to authenticated
+using (
+  user_id = auth.uid()
+  and exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
+)
+with check (
+  user_id = auth.uid()
+  and exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
+);
 
 grant usage on schema public to anon, authenticated;
 grant select on public.sanan_lectures to anon, authenticated;
