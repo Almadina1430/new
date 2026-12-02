@@ -88,7 +88,7 @@
   /* ---------------------- video metadata and thumbnails ---------------------- */
   var youtubeApiPromise = null;
   function youtubeVideoId(url) {
-    var match = String(url || "").match(/(?:youtu\\.be\\/|youtube\\.com\\/(?:watch\\?v=|embed\\/|shorts\\/|live\\/))([A-Za-z0-9_-]{11})/);
+    var match = String(url || "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/);
     return match ? match[1] : null;
   }
   function formatVideoDuration(seconds) {
