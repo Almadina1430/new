@@ -685,8 +685,9 @@
         var candidates = r.data.filter(function (row) {
           var data = row.data || {};
           var needsDuration = !data.duration || data.duration === "12:00" || data.duration === "Duration unavailable";
-          var isGenericThumb = !data.thumbnail || String(data.thumbnail).indexOf("photo-1516321318423-f06f85e504f3") >= 0;
-          var needsThumbnail = isGenericThumb || !data.thumbnailPath;
+          var thumbnailValue = String(data.thumbnail || "");
+          var isGenericThumb = !thumbnailValue || thumbnailValue.indexOf("photo-1516321318423-f06f85e504f3") >= 0;
+          var needsThumbnail = isGenericThumb || (!data.thumbnailPath && thumbnailValue.indexOf("data:image/") === 0);
           return (needsDuration || needsThumbnail) && (row.video_path || data.videoUrl);
         });
         if (!candidates.length) return toast("No video details need fixing.");
@@ -709,7 +710,7 @@
             if (needsDurationForRepair(data.duration)) nextData.duration = info.duration || "Duration unavailable";
 
             var oldThumb = String(data.thumbnail || "");
-            var thumbNeedsRepair = !oldThumb || oldThumb.indexOf("photo-1516321318423-f06f85e504f3") >= 0 || !data.thumbnailPath;
+            var thumbNeedsRepair = !oldThumb || oldThumb.indexOf("photo-1516321318423-f06f85e504f3") >= 0 || (!data.thumbnailPath && oldThumb.indexOf("data:image/") === 0);
             if (thumbNeedsRepair) {
               var thumbValue = info.thumbnail;
               if (thumbValue && thumbValue.startsWith("data:image/")) {
