@@ -32,6 +32,13 @@ for (const count of [1, 2, 3]) {
 assert.ok(!/10 items each|15 items each|20 items each/.test(app));
 
 assert.ok(quickCards.includes("Quick Cards"));
+assert.ok(app.includes("sanan-header-inner"));
+assert.ok(app.includes("sanan-header-nav"));
+assert.ok(app.includes("sanan-header-actions"));
+assert.ok(app.includes("sanan-add-video-btn"));
+assert.ok(html.includes(".sanan-header-inner{height:auto;"));
+assert.ok(html.includes(".sanan-header-nav{order:3;flex:1 1 100%;"));
+assert.ok(html.includes("white-space:nowrap;max-width:100%"));
 assert.ok(/Math\.max\(1, Math\.min\(3,/.test(offlineAI));
 assert.ok(/Users insert own data[\s\S]*?p\.blocked = false/.test(sql));
 assert.ok(/Users update own data[\s\S]*?p\.blocked = false/.test(sql));
