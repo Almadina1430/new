@@ -290,70 +290,26 @@ def render_frame(scene_idx, local_t, global_t):
     return im.convert("RGB")
 
 def generate_voiceover():
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not key:
-        raise RuntimeError("GEMINI_API_KEY secret is missing from GitHub Actions. No robotic fallback voice will be used.")
-    # Gemini 3.8 Flash TTS has a free standard tier in Google AI Studio.
-    model = "gemini-3.8-flash-tts"
-    style = (
-        "Warm, natural, upbeat young adult male commercial narrator. "
-        "Friendly and confident, with expressive pitch movement, crisp clear international English, "
-        "natural conversational pacing, varied emphasis and short pauses. "
-        "Sound like a real energetic presenter talking directly to students, not a flat synthetic reader."
-    )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    body = {
-        "contents": [{
-            "role": "user",
-            "parts": [{
-                "text": NARRATION,
-                "speechMetadata": {"style": style}
-            }]
-        }],
-        "generationConfig": {
-            "responseModalities": ["AUDIO"],
-            "speechConfig": {
-                "voiceConfig": {
-                    "prebuiltVoiceConfig": {"voiceName": "Puck"}
-                }
-            }
-        }
-    }
-    response = requests.post(
-        url,
-        headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-        json=body,
-        timeout=240
-    )
-    if response.status_code != 200:
-        raise RuntimeError("Gemini natural voiceover request failed: HTTP " + str(response.status_code) + " " + response.text[:1200])
-    data = response.json()
-    inline = None
-    mime = ""
-    for candidate in data.get("candidates", []):
-        for part in candidate.get("content", {}).get("parts", []):
-            payload = part.get("inlineData") or part.get("inline_data")
-            if payload and payload.get("data"):
-                inline = payload["data"]
-                mime = payload.get("mimeType") or payload.get("mime_type") or ""
-                break
-        if inline:
-            break
-    if not inline:
-        raise RuntimeError("Gemini TTS returned no audio data. " + json.dumps(data)[:1200])
-    raw = base64.b64decode(inline)
-    voice_path = OUT / "SANAN_EDU_HUB_Voiceover_V2.wav"
-    # Newer TTS responses can be complete WAV files. Earlier PCM responses need a WAV header.
-    if raw[:4] == b"RIFF":
-        voice_path.write_bytes(raw)
-    else:
-        sample_rate_match = re.search(r"rate=(\d+)", mime)
-        sample_rate = int(sample_rate_match.group(1)) if sample_rate_match else 24000
-        with wave.open(str(voice_path), "wb") as wf:
-            wf.setnchannels(1)
-            wf.setsampwidth(2)
-            wf.setframerate(sample_rate)
-            wf.writeframes(raw)
+    # Use Microsoft's online Edge neural voice through the free edge-tts client.
+    # No API key, Google secret, ElevenLabs account, or paid Runway credits are needed.
+    import asyncio
+    import edge_tts
+
+    voice_path = OUT / "SANAN_EDU_HUB_Voiceover_V2.mp3"
+
+    async def synthesize():
+        communicator = edge_tts.Communicate(
+            NARRATION,
+            voice="en-US-AndrewNeural",
+            rate="-3%",
+            pitch="+0Hz",
+            volume="+0%"
+        )
+        await communicator.save(str(voice_path))
+
+    asyncio.run(synthesize())
+    if not voice_path.exists() or voice_path.stat().st_size < 12000:
+        raise RuntimeError("Natural neural voice generation did not return a usable audio file.")
     return voice_path
 
 def make_music_and_sfx():
