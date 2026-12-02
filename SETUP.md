@@ -3,12 +3,12 @@
 ## 1. Create the database (Supabase)
 1. Supabase → **SQL Editor** → **New query**.
 2. Open `supabase/setup.sql`, copy everything, paste, click **Run**. It is safe to run twice.
-   It creates: member profiles, lectures, private member data, the `sanan-media` video bucket and all security rules.
+   It creates: member profiles, lectures, private member data, a PRIVATE `sanan-media` video bucket, and database/storage security rules. Uploaded videos require a signed-in member. Only admins can upload or delete them.
 
 ## 2. Tell Supabase about your website
 Supabase → **Authentication → URL Configuration**
-- **Site URL:** `https://www.sananeduhub1430.com`
-- **Redirect URLs:** add `https://www.sananeduhub1430.com` and `https://sananeduhub1430.com`
+- **Site URL:** use the exact main address members will visit. If you use the Vercel address, set `https://new-omega-five-24.vercel.app`.
+- **Redirect URLs:** add `https://new-omega-five-24.vercel.app/**`. If your custom domain is connected in Vercel, also add both `https://sananeduhub1430.com/**` and `https://www.sananeduhub1430.com/**`.
 (This makes email-confirmation and password-reset links come back to your site.)
 
 ## 3. Add your publishable key
