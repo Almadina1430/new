@@ -98,7 +98,8 @@ function makeStudySet(prompt) {
   const uniqueAnswers = [...new Set(selected.map(f => truncate(f.sentence, 110)))];
   const quiz = Array.from({ length: Math.min(input.quizCount, selected.length) }, (_, index) => {
     const fact = selected[index];
-    const correct = available ? truncate(fact.sentence, 110) : "A transcript or detailed lecture notes";
+    const questionTerm = keywords(fact.sentence, 3).join(" ") || input.topic;
+    const correct = truncate(fact.sentence, 110);
     const distractors = available
       ? uniqueAnswers.filter(answer => answer !== correct).slice(0, 3)
       : ["An unrelated video", "Only the lecture title", "A random topic"];
@@ -106,9 +107,7 @@ function makeStudySet(prompt) {
     while (distractors.length < 3) distractors.push(generic[distractors.length]);
     return {
       id: "qz_offline_" + Date.now() + "_" + index,
-      question: available
-        ? "Which statement matches the supplied lecture notes about " + truncate(input.topic, 55) + "?"
-        : "What is needed to create accurate flashcards for " + truncate(input.topic, 55) + "?",
+      question: "Which statement matches the supplied lecture notes about " + truncate(questionTerm, 55) + "?",
       options: [correct, ...distractors],
       correctIndex: 0,
       explanation: available
