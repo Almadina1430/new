@@ -463,14 +463,16 @@
     'let asr = null, loadedModel = null;',
     'self.onmessage = async (e) => {',
     '  try {',
-    '    const { audio, model, seconds } = e.data;',
+    '    const { audio, model, seconds, language } = e.data;',
     '    if (!asr || loadedModel !== model) {',
     '      asr = await pipeline("automatic-speech-recognition", model, { progress_callback: (p) => self.postMessage({ type: "download", p }) });',
     '      loadedModel = model;',
     '    }',
     '    const total = Math.max(1, Math.ceil(seconds / 25)); let done = 0;',
-    '    const out = await asr(audio, { chunk_length_s: 30, stride_length_s: 5, return_timestamps: true,',
-    '      chunk_callback: () => { done++; self.postMessage({ type: "chunk", done: Math.min(done, total), total }); } });',
+    '    const options = { chunk_length_s: 30, stride_length_s: 5, return_timestamps: true, task: "transcribe",',
+    '      chunk_callback: () => { done++; self.postMessage({ type: "chunk", done: Math.min(done, total), total }); } };',
+    '    if (language) options.language = language;',
+    '    const out = await asr(audio, options);',
     '    self.postMessage({ type: "result", text: out.text || "", chunks: out.chunks || [] });',
     '  } catch (err) { self.postMessage({ type: "error", message: String((err && err.message) || err) }); }',
     '};'
@@ -520,7 +522,10 @@
   function transcribe(file, opts) {
     opts = opts || {};
     var say = opts.onProgress || function () {}, maxMin = opts.maxMinutes || 25;
-    var model = opts.model || (root.SANAN_CONFIG && root.SANAN_CONFIG.TRANSCRIBE_MODEL) || "Xenova/whisper-tiny.en";
+    var selectedLanguage = opts.language || "en";
+    var multilingual = selectedLanguage !== "en";
+    var languageName = selectedLanguage === "ur" ? "urdu" : selectedLanguage === "ps" ? "pashto" : null;
+    var model = opts.model || (multilingual ? "Xenova/whisper-tiny" : ((root.SANAN_CONFIG && root.SANAN_CONFIG.TRANSCRIBE_MODEL) || "Xenova/whisper-tiny.en"));
     say("Reading the video's audio…");
     return decodeAudio(file).then(function (buf) {
       var seconds = buf.duration;
@@ -536,14 +541,14 @@
           var m = e.data || {};
           if (m.type === "download") {
             var p = m.p || {};
-            if (p.status === "progress" && p.total) say("Downloading the free speech model… " + Math.round(100 * p.loaded / p.total) + "% (one-time, about 40 MB)");
+            if (p.status === "progress" && p.total) say("Downloading the free speech model… " + Math.round(100 * p.loaded / p.total) + "% (one-time; cached in your browser)");
             else if (p.status === "ready") say("Speech model ready. Listening to the lecture…");
           } else if (m.type === "chunk") say("Listening to the lecture… " + Math.round(100 * m.done / m.total) + "%");
           else if (m.type === "result") { clearTimeout(timer); worker.terminate(); resolve({ text: chunksToText(m.chunks, m.text), durationSeconds: seconds }); }
           else if (m.type === "error") { clearTimeout(timer); worker.terminate(); reject(new Error(m.message || "Transcription failed.")); }
         };
         say("Preparing the free speech model…");
-        worker.postMessage({ audio: audio, model: model, seconds: seconds }, [audio.buffer]);
+        worker.postMessage({ audio: audio, model: model, seconds: seconds, language: languageName }, [audio.buffer]);
       });
     });
   }
