@@ -55,7 +55,7 @@
     launcher.id = "sanan-resources-launcher";
     launcher.type = "button";
     launcher.textContent = "📚 Learning Resources";
-    launcher.addEventListener("click", openLibrary);
+    launcher.addEventListener("click", function () { openLibrary(false); });
     document.body.appendChild(launcher);
 
     if (S.isAdmin) {
