@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import "../study-engine.js";
+import { generateOfflineResponse } from "../api/offline-ai.js";
 
 const root = process.cwd();
 const read = (file) => readFileSync(resolve(root, file), "utf8");
@@ -91,6 +92,18 @@ assert.equal(generated.stats.requestedQuestions, 10, "The generator must enforce
 assert.equal(generated.flashcards.length, 10, "A sufficiently detailed lesson must generate 10 flashcards.");
 assert.equal(generated.quiz.length, 10, "A sufficiently detailed lesson must generate 10 quiz questions.");
 assert.equal(generated.notice, "", "A complete 10+ item set should not show a shortfall notice.");
+
+const offlinePrompt = `Lecture title: Biology fundamentals
+Topic: Biology
+Description:
+Transcript/notes: ${studySamples}
+Overall difficulty: Medium.
+Create exactly 1 distinct flashcards and exactly 1 distinct multiple-choice quiz questions.`;
+const offlineGenerated = JSON.parse(generateOfflineResponse([{ role: "user", content: offlinePrompt }]));
+assert.equal(offlineGenerated.flashcards.length, 10, "Offline generation must also enforce at least 10 flashcards.");
+assert.equal(offlineGenerated.quiz.length, 10, "Offline generation must also enforce at least 10 quiz questions.");
+assert.equal(new Set(offlineGenerated.quiz.map((item) => item.question)).size, 10, "Offline quiz questions must be distinct.");
+assert.equal(offlineGenerated.notice, "", "Sufficient offline lesson text should produce a complete set.");
 
 assert.ok(quickCards.includes("Quick Cards"));
 assert.ok(app.includes("sanan-header-inner"));
