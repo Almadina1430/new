@@ -133,7 +133,7 @@
         if (x.term.indexOf(" ") > 0) score += x.w * 0.5;
         if ((A.uni[x.term] || A.bi[x.term] || 0) >= 2) recurringTerms++;
       });
-      if (!anchorHits && !(FACT_CUE.test(s.text) && (recurringTerms >= 1 || terms.length >= 2))) return null;
+      if (!anchorHits && !(FACT_CUE.test(s.text) && recurringTerms >= 1)) return null;
       score = score / Math.sqrt(1 + s.text.length / 40);
       if (/\b(is defined as|is called|refers to|means|are called|is known as|consists of|is a|is an|are)\b/i.test(s.text)) score += 2;
       if (/\d|=|formula|because|therefore|for example|such as/i.test(s.text)) score += 1;
