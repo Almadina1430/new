@@ -84,6 +84,8 @@ const subjectStudyText = [
   "Today we are going to practice your English and learn some useful things.",
   "Let's practice your English with a few simple sentences.",
   "Before we begin, please like the video and subscribe to the channel.",
+  "The Roman Empire was an ancient civilization that controlled a large part of Europe.",
+  "The solar system contains eight planets that orbit the Sun.",
   studySamples,
   "Now let's move on to the next part of our lesson.",
   "Thank you so much for watching this lecture."
@@ -107,6 +109,7 @@ const generatedText = [
   ...generated.quiz.flatMap((item) => [item.question, ...item.options, item.explanation])
 ].join(" ");
 assert.doesNotMatch(generatedText, /welcome back|practice your english|subscribe to the channel|thank you so much for watching|going to practice your english/i);
+assert.doesNotMatch(generatedText, /roman empire|solar system/i, "Unrelated subject facts must not enter biology study items.");
 assert.match(generatedText, /photosynthesis|mitosis|osmosis|cellular respiration/i);
 
 const offlinePrompt = `Lecture title: Biology fundamentals
@@ -125,6 +128,7 @@ const offlineGeneratedText = [
   ...offlineGenerated.quiz.flatMap((item) => [item.question, ...item.options, item.explanation])
 ].join(" ");
 assert.doesNotMatch(offlineGeneratedText, /welcome back|practice your english|subscribe to the channel|thank you so much for watching|going to practice your english/i);
+assert.doesNotMatch(offlineGeneratedText, /roman empire|solar system/i, "Unrelated subject facts must not enter offline biology study items.");
 assert.match(offlineGeneratedText, /photosynthesis|mitosis|osmosis|cellular respiration/i);
 
 assert.ok(quickCards.includes("Quick Cards"));
