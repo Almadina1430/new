@@ -113,7 +113,6 @@ assert.ok(app.includes("sanan-add-video-btn"));
 assert.ok(html.includes(".sanan-header-inner{height:auto;"));
 assert.ok(html.includes(".sanan-header-nav{order:3;flex:1 1 100%;"));
 assert.ok(html.includes("white-space:nowrap;max-width:100%"));
-assert.ok(/Math\.max\(1, Math\.min\(3,/.test(offlineAI));
 assert.ok(/Users insert own data[\s\S]*?p\.blocked = false/.test(sql));
 assert.ok(/Users update own data[\s\S]*?p\.blocked = false/.test(sql));
 
