@@ -153,3 +153,21 @@ assert.ok(/Users insert own data[\s\S]*?p\.blocked = false/.test(sql));
 assert.ok(/Users update own data[\s\S]*?p\.blocked = false/.test(sql));
 
 console.log("SANAN EDU HUB source checks passed.");
+
+
+// Student leaderboard checks.
+const leaderboardLayer = read("sanan-layer.js");
+const leaderboardSql = read("supabase/leaderboard.sql");
+assert.ok(leaderboardLayer.includes("function openLeaderboard()"));
+assert.ok(leaderboardLayer.includes("function recordQuizResult(score)"));
+assert.ok(leaderboardLayer.includes("10 + value"), "Quiz XP must use the actual completed quiz percentage.");
+assert.ok(leaderboardLayer.includes("added.length * 2"), "First-time mastered cards must award XP.");
+assert.ok(leaderboardLayer.includes("Leave leaderboard"));
+assert.ok(leaderboardLayer.includes("data-sanan-leaderboard"));
+assert.ok(leaderboardLayer.includes("Your email, notes, and private learning data stay hidden."));
+assert.ok(app.includes('typeof window.SANAN.recordQuizResult==="function"'));
+assert.ok(leaderboardSql.includes("alter table public.sanan_leaderboard enable row level security"));
+assert.ok(leaderboardSql.includes("using (user_id = auth.uid())"));
+assert.ok(!leaderboardSql.toLowerCase().includes("email text"));
+new Function(leaderboardLayer);
+console.log("SANAN EDU HUB leaderboard checks passed.");

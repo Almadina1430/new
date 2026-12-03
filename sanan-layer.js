@@ -16,6 +16,7 @@
   var KEY_LEC = "sanan_edu_lectures";
   var KEY_STATS = "sanan_edu_user_stats";
   var KEY_PROG = "sanan_progress_local";
+  var KEY_RANK = "sanan_leaderboard_state";
   var BUCKET = "sanan-media";
   var MAX_MB = Number(CFG.MAX_UPLOAD_MB) || 50;
 
@@ -36,6 +37,8 @@
     renderLectureExtras: renderLectureExtras,
     makeVideoThumbnail: makeVideoThumbnail,
     uploadVideoThumbnail: uploadVideoThumbnail,
+    recordQuizResult: recordQuizResult,
+    openLeaderboard: openLeaderboard,
   });
   Object.defineProperty(S, "canEdit", { get: function () { return configured && S.isAdmin; } });
 
@@ -48,6 +51,9 @@
   var baselineReady = false;
   var pendingList = null, pushTimer = null, userTimer = null;
   var startupNotice = null;
+  var rankState = null;
+  var rankTimer = null;
+  var rankTableAvailable = null;
 
   /* ------------------------------ helpers ------------------------------ */
   function whenBody(fn) { if (document.body) fn(); else document.addEventListener("DOMContentLoaded", fn); }
@@ -313,6 +319,7 @@
       progress = p; jset(KEY_PROG, p);
       if (session) scheduleUser();
     }
+    if (session && rankState) updateRankMastery(p);
     if (!S.isAdmin) return;
     if (!baselineReady) { // database was empty: treat the built-in samples as already "known"
       list.forEach(function (l) { baseStripped.set(l.id, JSON.stringify(strip(l))); baseNotes[l.id] = l.personalNotes; });
@@ -388,6 +395,7 @@
 
     var remoteProg = ud && ud.data && ud.data.progress;
     progress = normProgress(session && remoteProg ? remoteProg : jget(KEY_PROG, null));
+    if (session) await loadRankState();
     if (session && ud && ud.data && ud.data.stats) rawSet.call(localStorage, KEY_STATS, JSON.stringify(ud.data.stats));
 
     if (lec.error) {
@@ -422,6 +430,195 @@
     }
   }
   function normProgress(p) { p = p || {}; return { notes: p.notes || {}, mastered: p.mastered || {} }; }
+
+  function rankStorageKey() { return session ? KEY_RANK + "_" + session.user.id : KEY_RANK; }
+  function persistRankState() {
+    if (!session || !rankState) return;
+    try { rawSet.call(localStorage, rankStorageKey(), JSON.stringify(rankState)); } catch (_) {}
+  }
+  function hydrateRankRow(row, local) {
+    var count = Number(row.quizzes_completed) || 0;
+    var serverPoints = Number(row.points) || 0;
+    var useLocal = local && Number(local.points) >= serverPoints;
+    var currentMastered = Object.keys(progress.mastered || {}).filter(function (id) { return !!progress.mastered[id]; });
+    return {
+      points: useLocal ? Number(local.points) || 0 : serverPoints,
+      quizzesCompleted: useLocal ? Number(local.quizzesCompleted) || 0 : count,
+      totalScore: useLocal ? Number(local.totalScore) || 0 : (Number(row.average_score) || 0) * count,
+      cardsMastered: useLocal ? Number(local.cardsMastered) || 0 : Number(row.cards_mastered) || 0,
+      displayName: String((useLocal && local.displayName) || row.display_name || "Student").slice(0, 24),
+      masteredIds: local && Array.isArray(local.masteredIds) ? local.masteredIds : currentMastered
+    };
+  }
+  async function loadRankState() {
+    if (!session || !sb) return false;
+    var local = null;
+    try { local = JSON.parse(localStorage.getItem(rankStorageKey()) || "null"); } catch (_) {}
+    try {
+      var result = await sb.from("sanan_leaderboard")
+        .select("user_id,display_name,points,quizzes_completed,average_score,cards_mastered")
+        .eq("user_id", session.user.id).maybeSingle();
+      if (result.error) { rankTableAvailable = false; rankState = local; return false; }
+      rankTableAvailable = true;
+      rankState = result.data ? hydrateRankRow(result.data, local) : null;
+      if (rankState) persistRankState();
+      else rdel(rankStorageKey());
+      return true;
+    } catch (_) {
+      rankState = local;
+      return false;
+    }
+  }
+  async function syncRankRow() {
+    if (!session || !rankState || !sb) return { error: new Error("Sign in and join the leaderboard first.") };
+    var payload = {
+      user_id: session.user.id,
+      display_name: rankState.displayName,
+      points: Math.max(0, Math.round(rankState.points || 0)),
+      quizzes_completed: Math.max(0, Math.round(rankState.quizzesCompleted || 0)),
+      average_score: rankState.quizzesCompleted ? Math.round((rankState.totalScore / rankState.quizzesCompleted) * 100) / 100 : 0,
+      cards_mastered: Math.max(0, Math.round(rankState.cardsMastered || 0)),
+      updated_at: new Date().toISOString()
+    };
+    var result = await sb.from("sanan_leaderboard").upsert(payload, { onConflict: "user_id" });
+    if (!result.error) { rankTableAvailable = true; persistRankState(); }
+    return result;
+  }
+  function queueRankSync() {
+    clearTimeout(rankTimer);
+    rankTimer = setTimeout(function () {
+      syncRankRow().then(function (r) {
+        if (r && r.error) console.warn("[SANAN] leaderboard update failed:", r.error.message);
+      });
+    }, 650);
+  }
+  function recordQuizResult(score) {
+    if (!session || !rankState) return;
+    var value = Number(score);
+    if (!Number.isFinite(value)) return;
+    value = Math.max(0, Math.min(100, Math.round(value)));
+    rankState.quizzesCompleted += 1;
+    rankState.totalScore += value;
+    rankState.points += 10 + value;
+    persistRankState();
+    queueRankSync();
+  }
+  function updateRankMastery(nextProgress) {
+    var current = Object.keys(nextProgress.mastered || {}).filter(function (id) { return !!nextProgress.mastered[id]; });
+    var known = new Set(rankState.masteredIds || []);
+    var added = current.filter(function (id) { return !known.has(id); });
+    if (added.length) {
+      rankState.points += added.length * 2;
+      added.forEach(function (id) { known.add(id); });
+    }
+    rankState.masteredIds = Array.from(known);
+    rankState.cardsMastered = current.length;
+    if (added.length || rankState._lastMasteredCount !== current.length) {
+      rankState._lastMasteredCount = current.length;
+      persistRankState();
+      queueRankSync();
+    }
+  }
+  function cleanRankName(value) {
+    return String(value || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
+  }
+  function openLeaderboard() {
+    if (!session) { toast("Please sign in to view the student leaderboard.", "error"); openAuth("in"); return; }
+    var body = h("div"), view = modal("Student Leaderboard", true, body);
+    async function draw() {
+      body.innerHTML = "";
+      body.appendChild(h("p", { style: "color:#94a3b8;font-size:12px;line-height:1.6;margin-bottom:12px", text: "Compete with students who choose to participate. Only your chosen display name and learning scores appear here. Your email, notes, and private learning data stay hidden." }));
+      var result = await sb.from("sanan_leaderboard")
+        .select("user_id,display_name,points,quizzes_completed,average_score,cards_mastered,updated_at")
+        .order("points", { ascending: false })
+        .order("average_score", { ascending: false })
+        .limit(1000);
+      if (result.error) {
+        rankTableAvailable = false;
+        body.appendChild(h("div", { class: "sn-msg err", text: "Leaderboard setup is required. In your GitHub repository, open supabase/leaderboard.sql, copy the SQL, paste it into Supabase SQL Editor, and run it once. Your existing accounts, uploads, and progress will remain unchanged." }));
+        return;
+      }
+      rankTableAvailable = true;
+      var rows = result.data || [];
+      var mine = rows.find(function (row) { return row.user_id === session.user.id; });
+      if (mine) {
+        var local = null;
+        try { local = JSON.parse(localStorage.getItem(rankStorageKey()) || "null"); } catch (_) {}
+        rankState = hydrateRankRow(mine, local);
+        persistRankState();
+        var place = rows.findIndex(function (row) { return row.user_id === session.user.id; }) + 1;
+        body.appendChild(h("div", { style: "border:1px solid rgba(34,211,238,.35);background:rgba(8,47,73,.35);border-radius:14px;padding:14px;margin-bottom:14px" },
+          h("div", { style: "font-size:11px;color:#67e8f9;font-weight:800;letter-spacing:.08em", text: "YOUR POSITION" }),
+          h("div", { style: "font-size:24px;font-weight:900;color:#f8fafc;margin-top:3px", text: "#" + place + "  ·  " + Number(mine.points || 0).toLocaleString() + " XP" }),
+          h("div", { style: "font-size:12px;color:#cbd5e1;margin-top:4px", text: (mine.quizzes_completed || 0) + " quizzes · " + Number(mine.average_score || 0).toFixed(1) + "% average · " + (mine.cards_mastered || 0) + " cards mastered" })));
+      } else {
+        rankState = null;
+        var nameInput = h("input", { class: "sn-in", type: "text", maxlength: "24", value: (S.profile && S.profile.full_name) || (session.user.email || "").split("@")[0] || "Student", placeholder: "Choose a display name" });
+        var joinMessage = h("div");
+        var joinButton = h("button", { class: "sn-btn sn-green", type: "button", style: "margin-top:10px", text: "Join leaderboard", onclick: async function () {
+          var displayName = cleanRankName(nameInput.value);
+          if (displayName.length < 2) { joinMessage.innerHTML = ""; joinMessage.appendChild(h("div", { class: "sn-msg err", text: "Choose a display name with at least 2 characters." })); return; }
+          var masteredIds = Object.keys(progress.mastered || {}).filter(function (id) { return !!progress.mastered[id]; });
+          rankState = { points: masteredIds.length * 2, quizzesCompleted: 0, totalScore: 0, cardsMastered: masteredIds.length, displayName: displayName, masteredIds: masteredIds, _lastMasteredCount: masteredIds.length };
+          var saved = await syncRankRow();
+          if (saved.error) {
+            rankState = null;
+            joinMessage.innerHTML = "";
+            joinMessage.appendChild(h("div", { class: "sn-msg err", text: "Could not join the leaderboard. Please try again." }));
+            return;
+          }
+          toast("You joined the leaderboard.");
+          draw();
+        } });
+        body.appendChild(h("div", { style: "border:1px solid #334155;background:#0b1320;border-radius:14px;padding:14px;margin-bottom:14px" },
+          h("div", { style: "font-size:14px;font-weight:800;color:#f8fafc;margin-bottom:6px", text: "Join the student leaderboard" }),
+          h("p", { style: "font-size:11px;color:#94a3b8;line-height:1.5;margin-bottom:10px", text: "Use a nickname if you prefer. Do not enter your email or phone number. Joining is optional." }),
+          nameInput, joinButton, joinMessage));
+      }
+      body.appendChild(h("div", { style: "font-size:11px;color:#94a3b8;margin:8px 0 10px", text: "Scoring: 10 XP for each completed quiz, plus your quiz percentage. Earn 2 XP the first time you master each flashcard." }));
+      if (mine) {
+        var editName = h("input", { class: "sn-in", type: "text", maxlength: "24", value: rankState.displayName, placeholder: "Display name" });
+        var manage = h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px" });
+        manage.appendChild(editName);
+        manage.appendChild(h("button", { class: "sn-btn", type: "button", text: "Save name", onclick: async function () {
+          var displayName = cleanRankName(editName.value);
+          if (displayName.length < 2) return toast("Display name must contain at least 2 characters.", "error");
+          rankState.displayName = displayName;
+          var saved = await syncRankRow();
+          if (saved.error) return toast("Could not update your display name.", "error");
+          toast("Display name updated.");
+          draw();
+        } }));
+        manage.appendChild(h("button", { class: "sn-btn sn-danger", type: "button", text: "Leave leaderboard", onclick: async function () {
+          if (!confirm("Leave the leaderboard? Your private learning progress will not be deleted.")) return;
+          var removed = await sb.from("sanan_leaderboard").delete().eq("user_id", session.user.id);
+          if (removed.error) return toast("Could not leave the leaderboard.", "error");
+          rankState = null;
+          rdel(rankStorageKey());
+          draw();
+        } }));
+        body.appendChild(manage);
+      }
+      body.appendChild(h("h3", { style: "font-size:14px;font-weight:800;color:#e2e8f0;margin:14px 0 8px", text: "Top students" }));
+      var list = h("div", { style: "display:flex;flex-direction:column;gap:7px" });
+      rows.slice(0, 50).forEach(function (row, index) {
+        var isMe = row.user_id === session.user.id;
+        list.appendChild(h("div", { style: "display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:" + (isMe ? "rgba(8,145,178,.18)" : "#0b1320") + ";border:1px solid " + (isMe ? "rgba(34,211,238,.45)" : "#1e293b") },
+          h("div", { style: "width:30px;flex:0 0 30px;font-weight:900;color:" + (index < 3 ? "#fbbf24" : "#94a3b8"), text: index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : "#" + (index + 1) }),
+          h("div", { style: "flex:1;min-width:0" }, h("div", { style: "font-size:12px;font-weight:800;color:#f1f5f9;overflow-wrap:anywhere", text: row.display_name }), h("div", { style: "font-size:10px;color:#94a3b8", text: (row.quizzes_completed || 0) + " quizzes · " + Number(row.average_score || 0).toFixed(1) + "% average" })),
+          h("div", { style: "font-size:12px;font-weight:900;color:#fbbf24;white-space:nowrap", text: Number(row.points || 0).toLocaleString() + " XP" })));
+      });
+      if (!rows.length) list.appendChild(h("div", { class: "sn-msg ok", text: "No students have joined yet. Be the first!" }));
+      body.appendChild(list);
+      if (rows.length > 50) body.appendChild(h("p", { style: "font-size:10px;color:#64748b;margin-top:8px", text: "Showing the top 50 students." }));
+    }
+    draw().catch(function (error) {
+      console.error("[SANAN] leaderboard could not load", error);
+      body.innerHTML = "";
+      body.appendChild(h("div", { class: "sn-msg err", text: "The leaderboard could not load. Please try again." }));
+    });
+    return view;
+  }
 
   S.ready = (async function () {
     if (!configured) { console.warn("[SANAN] Supabase is not configured – running in local-only mode. Edit config.js."); return; }
@@ -1251,11 +1448,34 @@
 
   /* ------------------------- wiring after the app loads ------------------------- */
   if (configured) {
-    var mo = new MutationObserver(renderSlot);
+    var mo = new MutationObserver(function () { renderSlot(); ensureLeaderboardButtons(); });
+    function ensureLeaderboardButtons() {
+      var header = document.querySelector("header");
+      if (!header) return;
+      var nav = header.querySelector("nav.sanan-header-nav");
+      if (nav && !nav.querySelector("[data-sanan-leaderboard]")) {
+        var desktop = h("button", { type: "button", "data-sanan-leaderboard": "desktop", title: "Open student leaderboard", class: "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold" });
+        desktop.style.cssText = "background:rgba(120,53,15,.22);color:#fbbf24;border:1px solid rgba(245,158,11,.35);white-space:nowrap";
+        desktop.appendChild(h("span", { text: "🏆" }));
+        desktop.appendChild(h("span", { text: "Leaderboard" }));
+        desktop.addEventListener("click", openLeaderboard);
+        nav.appendChild(desktop);
+      }
+      var mobile = Array.from(header.children).find(function (child) { return child.classList && child.classList.contains("md:hidden"); });
+      if (mobile && !mobile.querySelector("[data-sanan-leaderboard]")) {
+        var mobileButton = h("button", { type: "button", "data-sanan-leaderboard": "mobile", title: "Open student leaderboard" });
+        mobileButton.style.cssText = "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 8px;border-radius:9px;color:#fbbf24;font-size:10px;font-weight:700;cursor:pointer";
+        mobileButton.appendChild(h("span", { text: "🏆", style: "font-size:16px;line-height:1.1" }));
+        mobileButton.appendChild(h("span", { text: "Board" }));
+        mobileButton.addEventListener("click", openLeaderboard);
+        mobile.appendChild(mobileButton);
+      }
+    }
     function observeAppHeader() {
       if (document.body) {
         mo.observe(document.body, { childList: true, subtree: true });
         renderSlot();
+        ensureLeaderboardButtons();
       }
     }
     // This file is loaded dynamically after the Supabase CDN. DOMContentLoaded
@@ -1268,6 +1488,7 @@
     S.ready.then(function () {
       if (!sb) return;
       renderSlot();
+      ensureLeaderboardButtons();
       setTimeout(function () {
         if (startupNotice) whenBody(function () { toast(startupNotice[0], startupNotice[1]); });
       }, 1200);
