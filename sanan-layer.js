@@ -518,7 +518,7 @@
     }
   }
   function cleanRankName(value) {
-    return String(value || "").replace(/[<>]/g, "").replace(/\\s+/g, " ").trim().slice(0, 24);
+    return String(value || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
   }
   function openLeaderboard() {
     if (!session) { toast("Please sign in to view the student leaderboard.", "error"); openAuth("in"); return; }
