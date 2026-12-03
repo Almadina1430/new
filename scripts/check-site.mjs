@@ -83,7 +83,7 @@ const sourceCardsForTranslation = [{ front: "What is osmosis?", back: "Water mov
 const translatedCardsForTest = await languageService.translateCards(sourceCardsForTranslation, "ur");
 assert.equal(translatedCardsForTest[0].front, "translated:What is osmosis?");
 assert.equal(translatedCardsForTest[0].back, "translated:Water moves across a selectively permeable membrane.");
-assert.equal(sourceCardsForTranslation[0].front, "What is osmosis.", "Translation must not mutate stored English cards.");
+assert.equal(sourceCardsForTranslation[0].front, "What is osmosis?", "Translation must not mutate stored English cards.");
 const sourceQuizForTranslation = [{ question: "What is osmosis?", options: ["Water movement", "Glucose synthesis", "Protein breakdown", "Cell division"], correctIndex: 0, explanation: "Water moves across a selectively permeable membrane." }];
 const translatedQuizForTest = await languageService.translateQuiz(sourceQuizForTranslation, "ps");
 assert.equal(translatedQuizForTest[0].correctIndex, 0, "Translation must preserve the correct answer index.");
