@@ -179,7 +179,7 @@
     });
     if (!values.length) return source;
     var translated = await translateTexts(values, language);
-    var result = source.map(function (item) { return Object.assign({}, item); });
+    var result = source.map(function (item) { var copy = Object.assign({}, item); if (Array.isArray(item && item.options)) copy.options = item.options.slice(); return copy; });
     positions.forEach(function (position, index) {
       result[position.item][position.field] = translated[index];
     });
