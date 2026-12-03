@@ -8,6 +8,7 @@ const html = read("index.html");
 const app = read("app.js");
 const quickCards = read("notebooklm-studio.js");
 const offlineAI = read("api/offline-ai.js");
+const studyEngine = read("study-engine.js");
 const sql = read("supabase/setup.sql");
 
 const scriptRefs = Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/gi))
@@ -42,13 +43,22 @@ assert.ok(authLayer.includes('openAdmin("members")'));
 new Function(authLayer);
 new Function(bootstrap);
 new Function(resources);
+new Function(studyEngine);
 
-assert.ok(app.includes('[aiCount,setAiCount]=J.useState(3)'));
-for (const count of [1, 2, 3]) {
-  const label = count === 1 ? "1 item each" : count + " items each";
+assert.ok(app.includes('[aiCount,setAiCount]=J.useState(10)'));
+assert.ok(app.includes('[10,15,20].includes(Number(o.count))?Number(o.count):10'));
+for (const count of [10, 15, 20]) {
+  const label = count + " items each";
   assert.ok(app.includes('value:' + count + ',children:"' + label + '"'), "Lecture form must offer " + label);
 }
-assert.ok(!/10 items each|15 items each|20 items each/.test(app));
+assert.ok(studyEngine.includes('var want = Math.max(10, Math.min(20, +input.count || 10)), wantQ = Math.max(10, Math.min(20, +input.quizCount || want));'));
+assert.ok(offlineAI.includes('Math.max(10, Math.min(20, Number(countMatch && countMatch[1]) || 10))'));
+assert.ok(offlineAI.includes('Math.max(10, Math.min(20, Number(countMatch && countMatch[2]) || count))'));
+assert.ok(offlineAI.includes('const selected = facts.slice(0, input.count);'));
+assert.ok(offlineAI.includes('Math.min(input.quizCount, selected.length)'));
+assert.ok(offlineAI.includes('Add more lesson text to reach the requested minimum.'));
+assert.ok(!offlineAI.includes('facts[i % facts.length]'));
+assert.ok(!offlineAI.includes('selected[index % selected.length]'));
 
 assert.ok(quickCards.includes("Quick Cards"));
 assert.ok(app.includes("sanan-header-inner"));
