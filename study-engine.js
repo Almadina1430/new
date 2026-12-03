@@ -187,7 +187,7 @@
   function makeStudySet(input) {
     var title = norm(input.title) || "This lecture", topic = norm(input.topic) || title;
     var diff = /^(Easy|Medium|Hard)$/i.test(input.difficulty) ? cap(String(input.difficulty).toLowerCase()) : "Medium";
-    var want = Math.max(1, Math.min(30, +input.count || 10)), wantQ = Math.max(1, Math.min(30, +input.quizCount || want));
+    var want = Math.max(10, Math.min(20, +input.count || 10)), wantQ = Math.max(10, Math.min(20, +input.quizCount || want));
     var rawTranscript = isPlaceholder(input.transcript) ? "" : String(input.transcript || "");
     var rawDesc = isPlaceholder(input.description) ? "" : String(input.description || "");
     var text = rawTranscript + "\n" + rawDesc;

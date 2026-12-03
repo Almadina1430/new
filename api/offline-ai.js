@@ -35,8 +35,8 @@ function studyInput(prompt) {
   const transcriptPlaceholder = /^Lecture presentation on .+?\. Discussion of key methodologies, core formulas, practical examples, and future research directions\.?$/i;
   const transcript = transcriptPlaceholder.test(clean(transcriptValue)) ? "" : transcriptValue;
   const countMatch = String(prompt).match(/exactly\s+(\d+)\s+distinct flashcards\s+and exactly\s+(\d+)\s+distinct/i);
-  const count = Math.max(1, Math.min(3, Number(countMatch && countMatch[1]) || 3));
-  const quizCount = Math.max(1, Math.min(3, Number(countMatch && countMatch[2]) || count));
+  const count = Math.max(10, Math.min(20, Number(countMatch && countMatch[1]) || 10));
+  const quizCount = Math.max(10, Math.min(20, Number(countMatch && countMatch[2]) || count));
   const difficultyMatch = String(prompt).match(/Overall difficulty:\s*(Easy|Medium|Hard)/i);
   return {
     title, topic, description, transcript,
@@ -76,12 +76,7 @@ function makeStudySet(prompt) {
   const input = studyInput(prompt);
   const facts = pickFacts(input);
   const available = facts.length > 0;
-  const selected = [];
-  if (available) {
-    for (let i = 0; i < input.count; i++) selected.push(facts[i % facts.length]);
-  } else {
-    for (let i = 0; i < input.count; i++) selected.push({ sentence: "No transcript or detailed notes were supplied for this lecture.", term: input.topic, index: i });
-  }
+  const selected = facts.slice(0, input.count);
   const cards = selected.map((fact, index) => {
     const term = available ? keywords(fact.sentence, 3).join(" ") || input.topic : input.topic;
     const isDefinition = /\b(is defined as|is called|refers to|means)\b/i.test(fact.sentence);
@@ -101,9 +96,10 @@ function makeStudySet(prompt) {
     };
   });
   const uniqueAnswers = [...new Set(selected.map(f => truncate(f.sentence, 110)))];
-  const quiz = Array.from({ length: input.quizCount }, (_, index) => {
-    const fact = selected[index % selected.length];
-    const correct = available ? truncate(fact.sentence, 110) : "A transcript or detailed lecture notes";
+  const quiz = Array.from({ length: Math.min(input.quizCount, selected.length) }, (_, index) => {
+    const fact = selected[index];
+    const questionTerm = keywords(fact.sentence, 3).join(" ") || input.topic;
+    const correct = truncate(fact.sentence, 110);
     const distractors = available
       ? uniqueAnswers.filter(answer => answer !== correct).slice(0, 3)
       : ["An unrelated video", "Only the lecture title", "A random topic"];
@@ -111,9 +107,7 @@ function makeStudySet(prompt) {
     while (distractors.length < 3) distractors.push(generic[distractors.length]);
     return {
       id: "qz_offline_" + Date.now() + "_" + index,
-      question: available
-        ? "Which statement matches the supplied lecture notes about " + truncate(input.topic, 55) + "?"
-        : "What is needed to create accurate flashcards for " + truncate(input.topic, 55) + "?",
+      question: "Which statement matches the supplied lecture notes about " + truncate(questionTerm, 55) + "?",
       options: [correct, ...distractors],
       correctIndex: 0,
       explanation: available
@@ -131,7 +125,12 @@ function makeStudySet(prompt) {
     definition: truncate(f.sentence, 220),
     importance: "This point appears in the supplied lecture text. Review it and connect it to the rest of the lesson."
   }));
-  return { summary, keyConcepts, flashcards: cards, quiz };
+  const notice = !available
+    ? "Add a lecture transcript or detailed notes. The generator needs lesson content to create accurate study items."
+    : cards.length < input.count || quiz.length < input.quizCount
+      ? "Created " + cards.length + " flashcards and " + quiz.length + " quiz questions. The supplied notes support this many distinct items without repetition. Add more lesson text to reach the requested minimum."
+      : "";
+  return { summary, keyConcepts, flashcards: cards, quiz, notice };
 }
 function researchBrief(prompt) {
   const match = String(prompt).match(/research dossier on:\s*["“]?([^"”\n]+)["”]?/i);

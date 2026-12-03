@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import "../study-engine.js";
+import { generateOfflineResponse } from "../api/offline-ai.js";
 
 const root = process.cwd();
 const read = (file) => readFileSync(resolve(root, file), "utf8");
@@ -8,6 +10,7 @@ const html = read("index.html");
 const app = read("app.js");
 const quickCards = read("notebooklm-studio.js");
 const offlineAI = read("api/offline-ai.js");
+const studyEngine = read("study-engine.js");
 const sql = read("supabase/setup.sql");
 
 const scriptRefs = Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/gi))
@@ -42,13 +45,65 @@ assert.ok(authLayer.includes('openAdmin("members")'));
 new Function(authLayer);
 new Function(bootstrap);
 new Function(resources);
+new Function(studyEngine);
 
-assert.ok(app.includes('[aiCount,setAiCount]=J.useState(3)'));
-for (const count of [1, 2, 3]) {
-  const label = count === 1 ? "1 item each" : count + " items each";
+assert.ok(app.includes('[aiCount,setAiCount]=J.useState(10)'));
+assert.ok(app.includes('[10,15,20].includes(Number(o.count))?Number(o.count):10'));
+for (const count of [10, 15, 20]) {
+  const label = count + " items each";
   assert.ok(app.includes('value:' + count + ',children:"' + label + '"'), "Lecture form must offer " + label);
 }
-assert.ok(!/10 items each|15 items each|20 items each/.test(app));
+assert.ok(studyEngine.includes('var want = Math.max(10, Math.min(20, +input.count || 10)), wantQ = Math.max(10, Math.min(20, +input.quizCount || want));'));
+assert.ok(offlineAI.includes('Math.max(10, Math.min(20, Number(countMatch && countMatch[1]) || 10))'));
+assert.ok(offlineAI.includes('Math.max(10, Math.min(20, Number(countMatch && countMatch[2]) || count))'));
+assert.ok(offlineAI.includes('const selected = facts.slice(0, input.count);'));
+assert.ok(offlineAI.includes('Math.min(input.quizCount, selected.length)'));
+assert.ok(offlineAI.includes('Add more lesson text to reach the requested minimum.'));
+assert.ok(!offlineAI.includes('facts[i % facts.length]'));
+assert.ok(!offlineAI.includes('selected[index % selected.length]'));
+
+const studySamples = [
+  "Photosynthesis is defined as the process by which green plants convert light energy into chemical energy.",
+  "Cellular respiration is defined as the process by which cells release chemical energy stored in glucose.",
+  "Diffusion is defined as the movement of particles from a region of higher concentration to lower concentration.",
+  "Osmosis is defined as the movement of water across a selectively permeable membrane.",
+  "Enzymes are defined as biological catalysts that speed up chemical reactions without being consumed.",
+  "Mitosis is defined as the division of a cell nucleus into two genetically identical nuclei.",
+  "Meiosis is defined as a type of cell division that produces four haploid daughter cells.",
+  "Homeostasis is defined as the maintenance of stable internal conditions within an organism.",
+  "Active transport is defined as the movement of substances against a concentration gradient using energy.",
+  "DNA is defined as the molecule that stores hereditary information in living organisms.",
+  "RNA is defined as a nucleic acid involved in expressing genetic information and protein synthesis.",
+  "Transpiration is defined as the loss of water vapour from the aerial parts of plants.",
+  "Filtration is defined as the movement of fluid and small solutes across a pressure-driven membrane.",
+  "Fermentation is defined as an anaerobic process that releases energy from organic molecules.",
+  "Ecology is defined as the study of relationships between organisms and their environment."
+].join(" ");
+const generated = globalThis.SananStudy.generateStudySet({
+  title: "Biology fundamentals",
+  topic: "Biology",
+  transcript: studySamples,
+  count: 1,
+  quizCount: 1,
+  difficulty: "Medium"
+});
+assert.equal(generated.stats.requestedCards, 10, "The generator must enforce at least 10 flashcards.");
+assert.equal(generated.stats.requestedQuestions, 10, "The generator must enforce at least 10 quiz questions.");
+assert.equal(generated.flashcards.length, 10, "A sufficiently detailed lesson must generate 10 flashcards.");
+assert.equal(generated.quiz.length, 10, "A sufficiently detailed lesson must generate 10 quiz questions.");
+assert.equal(generated.notice, "", "A complete 10+ item set should not show a shortfall notice.");
+
+const offlinePrompt = `Lecture title: Biology fundamentals
+Topic: Biology
+Description:
+Transcript/notes: ${studySamples}
+Overall difficulty: Medium.
+Create exactly 1 distinct flashcards and exactly 1 distinct multiple-choice quiz questions.`;
+const offlineGenerated = JSON.parse(generateOfflineResponse([{ role: "user", content: offlinePrompt }]));
+assert.equal(offlineGenerated.flashcards.length, 10, "Offline generation must also enforce at least 10 flashcards.");
+assert.equal(offlineGenerated.quiz.length, 10, "Offline generation must also enforce at least 10 quiz questions.");
+assert.equal(new Set(offlineGenerated.quiz.map((item) => item.question)).size, 10, "Offline quiz questions must be distinct.");
+assert.equal(offlineGenerated.notice, "", "Sufficient offline lesson text should produce a complete set.");
 
 assert.ok(quickCards.includes("Quick Cards"));
 assert.ok(app.includes("sanan-header-inner"));
@@ -58,7 +113,6 @@ assert.ok(app.includes("sanan-add-video-btn"));
 assert.ok(html.includes(".sanan-header-inner{height:auto;"));
 assert.ok(html.includes(".sanan-header-nav{order:3;flex:1 1 100%;"));
 assert.ok(html.includes("white-space:nowrap;max-width:100%"));
-assert.ok(/Math\.max\(1, Math\.min\(3,/.test(offlineAI));
 assert.ok(/Users insert own data[\s\S]*?p\.blocked = false/.test(sql));
 assert.ok(/Users update own data[\s\S]*?p\.blocked = false/.test(sql));
 
