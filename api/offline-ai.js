@@ -89,7 +89,7 @@ function pickFacts(input) {
       if ((frequencies.get(word) || 0) >= 2) recurringTerms++;
     }
     const hasFactCue = FACT_CUE.test(sentence);
-    if (!anchorHits && !(hasFactCue && (recurringTerms >= 1 || sentenceWords.size >= 10))) return null;
+    if (!anchorHits && !(hasFactCue && recurringTerms >= 1)) return null;
     if (/\b(is defined as|is called|refers to|means|consists of|are called|is known as)\b/i.test(sentence)) score += 3;
     if (/\d|=|->|formula|process|function|because|therefore/i.test(sentence)) score += 1;
     score += Math.min(sentence.length / 250, 1) + anchorHits * 2.5;
