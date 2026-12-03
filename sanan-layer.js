@@ -438,13 +438,15 @@
   }
   function hydrateRankRow(row, local) {
     var count = Number(row.quizzes_completed) || 0;
+    var serverPoints = Number(row.points) || 0;
+    var useLocal = local && Number(local.points) >= serverPoints;
     var currentMastered = Object.keys(progress.mastered || {}).filter(function (id) { return !!progress.mastered[id]; });
     return {
-      points: Number(row.points) || 0,
-      quizzesCompleted: count,
-      totalScore: (Number(row.average_score) || 0) * count,
-      cardsMastered: Number(row.cards_mastered) || 0,
-      displayName: String(row.display_name || "Student").slice(0, 24),
+      points: useLocal ? Number(local.points) || 0 : serverPoints,
+      quizzesCompleted: useLocal ? Number(local.quizzesCompleted) || 0 : count,
+      totalScore: useLocal ? Number(local.totalScore) || 0 : (Number(row.average_score) || 0) * count,
+      cardsMastered: useLocal ? Number(local.cardsMastered) || 0 : Number(row.cards_mastered) || 0,
+      displayName: String((useLocal && local.displayName) || row.display_name || "Student").slice(0, 24),
       masteredIds: local && Array.isArray(local.masteredIds) ? local.masteredIds : currentMastered
     };
   }
@@ -1462,7 +1464,7 @@
       var mobile = Array.from(header.children).find(function (child) { return child.classList && child.classList.contains("md:hidden"); });
       if (mobile && !mobile.querySelector("[data-sanan-leaderboard]")) {
         var mobileButton = h("button", { type: "button", "data-sanan-leaderboard": "mobile", title: "Open student leaderboard" });
-        mobileButton.style.cssText = "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 8px;border-radius:9px;color:#fbbf24;font-size:10px;font-weight:700";
+        mobileButton.style.cssText = "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 8px;border-radius:9px;color:#fbbf24;font-size:10px;font-weight:700;cursor:pointer";
         mobileButton.appendChild(h("span", { text: "🏆", style: "font-size:16px;line-height:1.1" }));
         mobileButton.appendChild(h("span", { text: "Board" }));
         mobileButton.addEventListener("click", openLeaderboard);
