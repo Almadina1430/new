@@ -79,10 +79,22 @@ const studySamples = [
   "Fermentation is defined as an anaerobic process that releases energy from organic molecules.",
   "Ecology is defined as the study of relationships between organisms and their environment."
 ].join(" ");
+const subjectStudyText = [
+  "Hello everyone and welcome back to SANAN EDU HUB.",
+  "Today we are going to practice your English and learn some useful things.",
+  "Let's practice your English with a few simple sentences.",
+  "Before we begin, please like the video and subscribe to the channel.",
+  "The Roman Empire was an ancient civilization that controlled a large part of Europe.",
+  "The solar system contains eight planets that orbit the Sun.",
+  studySamples,
+  "Now let's move on to the next part of our lesson.",
+  "Thank you so much for watching this lecture."
+].join(" ");
 const generated = globalThis.SananStudy.generateStudySet({
   title: "Biology fundamentals",
   topic: "Biology",
-  transcript: studySamples,
+  description: "Biology basics and key examples.",
+  transcript: subjectStudyText,
   count: 1,
   quizCount: 1,
   difficulty: "Medium"
@@ -92,11 +104,18 @@ assert.equal(generated.stats.requestedQuestions, 10, "The generator must enforce
 assert.equal(generated.flashcards.length, 10, "A sufficiently detailed lesson must generate 10 flashcards.");
 assert.equal(generated.quiz.length, 10, "A sufficiently detailed lesson must generate 10 quiz questions.");
 assert.equal(generated.notice, "", "A complete 10+ item set should not show a shortfall notice.");
+const generatedText = [
+  ...generated.flashcards.flatMap((item) => [item.front, item.back]),
+  ...generated.quiz.flatMap((item) => [item.question, ...item.options, item.explanation])
+].join(" ");
+assert.doesNotMatch(generatedText, /welcome back|practice your english|subscribe to the channel|thank you so much for watching|going to practice your english/i);
+assert.doesNotMatch(generatedText, /roman empire|solar system/i, "Unrelated subject facts must not enter biology study items.");
+assert.match(generatedText, /photosynthesis|mitosis|osmosis|cellular respiration/i);
 
 const offlinePrompt = `Lecture title: Biology fundamentals
 Topic: Biology
-Description:
-Transcript/notes: ${studySamples}
+Description: Biology basics and key examples.
+Transcript/notes: ${subjectStudyText}
 Overall difficulty: Medium.
 Create exactly 1 distinct flashcards and exactly 1 distinct multiple-choice quiz questions.`;
 const offlineGenerated = JSON.parse(generateOfflineResponse([{ role: "user", content: offlinePrompt }]));
@@ -104,6 +123,13 @@ assert.equal(offlineGenerated.flashcards.length, 10, "Offline generation must al
 assert.equal(offlineGenerated.quiz.length, 10, "Offline generation must also enforce at least 10 quiz questions.");
 assert.equal(new Set(offlineGenerated.quiz.map((item) => item.question)).size, 10, "Offline quiz questions must be distinct.");
 assert.equal(offlineGenerated.notice, "", "Sufficient offline lesson text should produce a complete set.");
+const offlineGeneratedText = [
+  ...offlineGenerated.flashcards.flatMap((item) => [item.front, item.back]),
+  ...offlineGenerated.quiz.flatMap((item) => [item.question, ...item.options, item.explanation])
+].join(" ");
+assert.doesNotMatch(offlineGeneratedText, /welcome back|practice your english|subscribe to the channel|thank you so much for watching|going to practice your english/i);
+assert.doesNotMatch(offlineGeneratedText, /roman empire|solar system/i, "Unrelated subject facts must not enter offline biology study items.");
+assert.match(offlineGeneratedText, /photosynthesis|mitosis|osmosis|cellular respiration/i);
 
 assert.ok(quickCards.includes("Quick Cards"));
 assert.ok(app.includes("sanan-header-inner"));

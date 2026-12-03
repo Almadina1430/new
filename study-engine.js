@@ -16,7 +16,8 @@
 
   var STOP = new Set(("a an the and or but if then than of in on at to for from by with without into about as is are was were be been being it its it's this that these those we you your our they them their he she his her i me my what which who whom whose when where why how does do did can could should would will may might must shall not no yes also very more most less such across through during after before between under over up down out all any each every other some many much few several one two three first second third new old main key core basic important called known using used use based make made makes get got going go goes like just really so because while there here than too only own same both again further once now let lets let's thing things way ways kind lot lots well still even ever yet already around within upon among per via etc however therefore thus hence okay ok right actually basically simply quite rather said say says see seen look looks want need needs come comes take takes put give gives know knows think thinks mean means").split(/\s+/));
 
-  var FILLER = /^(?:um+|uh+|so,?\s+(?:yeah|um)|thank(?:s| you)(?: so much)?(?: for (?:watching|listening))?|welcome back|please (?:like|subscribe)|don'?t forget to|like and subscribe|see you (?:next|in the)|that'?s (?:it|all) for)/i;
+  var FILLER = /^(?:um+|uh+|so,?\s+(?:yeah|um)|thank(?:s| you)(?: so much)?(?: for (?:watching|listening))?|welcome(?: back)?\b|hello\b.*\b(?:everyone|students|class|welcome)\b|hi\b.*\b(?:everyone|students|class|welcome)\b|hey\b.*\b(?:everyone|students|class|welcome)\b|(?:today|in this|in today's|in this very)\b.{0,100}\b(?:we(?:'re| are| will| shall)|i(?:'m| am))?\s*(?:going to\s+)?(?:learn|study|practice|practise|cover|discuss|explore|talk about|look at|revise|review)\b|let(?:'|’)s\s+(?:practice|practise|learn|study|get started|begin|start|move on|look at|talk about|discuss|review)\b|let us\s+(?:practice|practise|learn|study|get started|begin|start|move on|look at|talk about|discuss|review)\b|(?:we|i)(?:'re|'ll| are| will| am)\s+(?:going to\s+)?(?:learn|study|practice|practise|cover|discuss|explore|talk about|look at|revise|review)\b|before we begin\b|to get started\b|in this (?:lesson|video|lecture|class|course)\b.{0,120}\b(?:we(?:'ll| will| are going to)|i(?:'ll| will| am going to))\b|(?:please\s+)?(?:like|subscribe|share)\b|don't forget to\b|don'?t forget to\b|see you (?:next|in the)\b|that's (?:it|all for)\b|(?:thanks|thank you) for watching\b|i hope (?:you|this) (?:enjoy|found|find|helps)\b|(?:now\s+)?let(?:'|’)s move on to\b|now we can move on to\b)/i;
+  var FACT_CUE = /\b(?:is|are|was|were|has|have|had|means|refers to|consists of|is called|are called|is known as|is defined as|can be defined as|contains|include|includes|produces|produce|occurs|occur|requires|require|causes|cause|results in|increases|increase|decreases|decrease|converts|convert|moves|move|divides|divide|forms|form|uses|use|depends on|classified as|located in|found in|allows|prevents|supports|regulates|controls|stimulates|inhibits|absorbs|releases|catalyzes|catalyses|diffuses|follows|begins|ends|changes|change|describes|describe|defines|define|adds|add|begins|begin|starts|start|ends|end|turns into|is used|are used)\b/i;
   var PLACEHOLDERS = [
     /Presentation of core concepts and detailed review/i,
     /Lecture presentation on .+?\. Discussion of key methodologies/i,
@@ -76,6 +77,9 @@
     var w = s.text.split(/\s+/).length;
     if (w < 6 || w > 48 || s.text.length < 32 || s.text.length > 320) return false;
     if (/\?\s*$/.test(s.text) || /https?:|www\./i.test(s.text) || FILLER.test(s.text)) return false;
+    if (/^(?:introduction|overview|lesson|lecture|topic|chapter|subject|key points|study notes|summary)\b/i.test(s.text)) return false;
+    if (/^(?:this|today's)\s+(?:lesson|video|lecture|class|course|channel)\b/i.test(s.text)) return false;
+    if (!FACT_CUE.test(s.text)) return false;
     var letters = (s.text.match(/\p{L}/gu) || []).length;
     return letters / s.text.length > 0.6;
   }
@@ -119,16 +123,23 @@
 
   function pickFacts(sents, A, anchors, limit) {
     var cand = sents.filter(usable).map(function (s, idx) {
-      var uniq = new Set(s.tokens), score = 0;
-      uniq.forEach(function (t) { score += A.weight[t] || 0; });
+      var uniq = new Set(s.tokens), score = 0, anchorHits = 0, recurringTerms = 0;
+      uniq.forEach(function (t) {
+        score += A.weight[t] || 0;
+        if (anchors.has(t)) anchorHits++;
+      });
       var terms = termsIn(s.text, A);
-      terms.forEach(function (x) { if (x.term.indexOf(" ") > 0) score += x.w * 0.5; });
+      terms.forEach(function (x) {
+        if (x.term.indexOf(" ") > 0) score += x.w * 0.5;
+        if ((A.uni[x.term] || A.bi[x.term] || 0) >= 2) recurringTerms++;
+      });
+      if (!anchorHits && !(FACT_CUE.test(s.text) && recurringTerms >= 1)) return null;
       score = score / Math.sqrt(1 + s.text.length / 40);
       if (/\b(is defined as|is called|refers to|means|are called|is known as|consists of|is a|is an|are)\b/i.test(s.text)) score += 2;
       if (/\d|=|formula|because|therefore|for example|such as/i.test(s.text)) score += 1;
-      s.tokens.forEach(function (t) { if (anchors.has(t)) score += 1; });
+      score += anchorHits * 2.5;
       return { sentence: s.text, t: s.t, pos: idx, score: score, tokens: s.tokens, terms: terms };
-    });
+    }).filter(Boolean);
     var seenKey = {}, uniq = cand.filter(function (c) {
       var k = c.sentence.toLowerCase().replace(/[^a-z0-9\p{L}]+/gu, " ").trim();
       if (seenKey[k]) return false; seenKey[k] = 1; return true;
@@ -194,15 +205,21 @@
     var out = { summary: "", keyConcepts: [], flashcards: [], quiz: [], notice: "", stats: { requestedCards: want, requestedQuestions: wantQ, sentences: 0 } };
 
     var sents = sentencesOf(text);
-    out.stats.sentences = sents.filter(usable).length;
+    var contentSents = sents.filter(usable);
+    out.stats.sentences = contentSents.length;
     var anchors = new Set(words(title + " " + topic).filter(isContent));
     if (out.stats.sentences < 3) {
-      out.notice = "There is not enough lecture text yet to build reliable flashcards. Add the video's transcript or notes (or let the site transcribe the video), then try again.";
-      out.summary = "No transcript or notes are attached to this lecture yet, so no summary could be written.";
+      out.notice = "There is not enough subject-specific lecture content yet. Add the actual explanation or transcript, then try again.";
+      out.summary = "No subject-specific lecture content could be identified, so no summary was generated.";
       return out;
     }
-    var A = analyse(sents, anchors);
-    var facts = pickFacts(sents, A, anchors, Math.max(want, wantQ) + 4);
+    var A = analyse(contentSents, anchors);
+    var facts = pickFacts(contentSents, A, anchors, Math.max(want, wantQ) + 4);
+    if (facts.length < 3) {
+      out.notice = "I could not identify enough subject-specific facts in this transcript. Add the main lesson explanation or more detailed notes, then try again.";
+      out.summary = "Introductory talk and general presentation text were excluded. More subject-specific content is needed.";
+      return out;
+    }
     var pool = Object.keys(A.weight).filter(function (k) { return A.weight[k] >= 1.5 || k.indexOf(" ") > 0; })
       .sort(function (a, b) { return A.weight[b] - A.weight[a]; }).slice(0, 80);
     var rand = rng(hash(title + "|" + topic + "|" + text.length));

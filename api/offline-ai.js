@@ -1,5 +1,8 @@
 const STOP = new Set(("a an the and or but if then than of in on at to for from by with without into about as is are was were be been being it its this that these those we you your our they them their he she his her i me my what which who when where why how does do did can could should would will may might must not no yes also very more most less such across through during after before between under over up down out all any each every other some many much few several one two three first second third new old main key core basic important called known using used use based make made").split(/\s+/));
 
+const STUDY_FILLER = /^(?:um+|uh+|so,?\s+(?:yeah|um)|thank(?:s| you)(?: so much)?(?: for (?:watching|listening))?|welcome(?: back)?\b|hello\b.*\b(?:everyone|students|class|welcome)\b|hi\b.*\b(?:everyone|students|class|welcome)\b|hey\b.*\b(?:everyone|students|class|welcome)\b|(?:today|in this|in today's)\b.{0,100}\b(?:we(?:'re| are| will)|i(?:'m| am))?\s*(?:going to\s+)?(?:learn|study|practice|practise|cover|discuss|explore|talk about|look at|revise|review)\b|let(?:'|’)s\s+(?:practice|practise|learn|study|get started|begin|start|move on|look at|talk about|discuss|review)\b|let us\s+(?:practice|practise|learn|study|get started|begin|start|move on|look at|talk about|discuss|review)\b|(?:we|i)(?:'re|'ll| are| will| am)\s+(?:going to\s+)?(?:learn|study|practice|practise|cover|discuss|explore|talk about|look at|revise|review)\b|before we begin\b|to get started\b|in this (?:lesson|video|lecture|class|course)\b.{0,120}\b(?:we(?:'ll| will| are going to)|i(?:'ll| will| am going to))\b|(?:please\s+)?(?:like|subscribe|share)\b|don't forget to\b|don'?t forget to\b|see you (?:next|in the)\b|that's (?:it|all for)\b|(?:thanks|thank you) for watching\b|i hope (?:you|this) (?:enjoy|found|find|helps)\b|(?:now\s+)?let(?:'|’)s move on to\b|now we can move on to\b)/i;
+const FACT_CUE = /\b(?:is|are|was|were|has|have|had|means|refers to|consists of|is called|are called|is known as|is defined as|can be defined as|contains|include|includes|produces|produce|occurs|occur|requires|require|causes|cause|results in|increases|increase|decreases|decrease|converts|convert|moves|move|divides|divide|forms|form|uses|use|depends on|classified as|located in|found in|allows|prevents|supports|regulates|controls|stimulates|inhibits|absorbs|releases|catalyzes|catalyses|diffuses|follows|begins|ends|changes|change|describes|describe|defines|define|adds|add|begins|begin|starts|start|ends|end|turns into|is used|are used)\b/i;
+
 function clean(value) {
   return String(value || "").replace(/\r/g, "\n").replace(/\[[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?\]/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -15,6 +18,15 @@ function truncate(value, limit) {
 }
 function splitSentences(value) {
   return clean(value).split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length >= 24 && s.length <= 420);
+}
+function usableFact(sentence) {
+  const text = clean(sentence);
+  const count = text.split(/\s+/).filter(Boolean).length;
+  if (count < 6 || count > 48 || text.length < 32 || text.length > 320) return false;
+  if (/\?\s*$/.test(text) || /https?:|www\./i.test(text) || STUDY_FILLER.test(text)) return false;
+  if (/^(?:introduction|overview|lesson|lecture|topic|chapter|subject|key points|study notes|summary)\b/i.test(text)) return false;
+  if (/^(?:this|today's)\s+(?:lesson|video|lecture|class|course|channel)\b/i.test(text)) return false;
+  return FACT_CUE.test(text);
 }
 function field(text, label, nextLabel) {
   const lines = String(text || "").split(/\n/);
@@ -54,20 +66,36 @@ function keywords(value, limit) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(item => item[0]);
 }
 function pickFacts(input) {
-  const source = splitSentences(input.sourceText);
+  const source = splitSentences(input.sourceText).filter(usableFact);
   const seen = new Set();
   const terms = words(input.topic + " " + input.title).filter(w => !STOP.has(w));
+  const frequencies = new Map();
+  for (const sentence of source) {
+    for (const word of new Set(words(sentence).filter(w => !STOP.has(w)))) {
+      frequencies.set(word, (frequencies.get(word) || 0) + 1);
+    }
+  }
   return source.map((sentence, index) => {
     const normalized = sentence.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     const sentenceWords = new Set(words(sentence));
-    let score = 0;
-    for (const term of terms) if (sentenceWords.has(term)) score += 2;
+    let score = 0, anchorHits = 0, recurringTerms = 0;
+    for (const term of terms) {
+      if (sentenceWords.has(term)) {
+        score += 2;
+        anchorHits++;
+      }
+    }
+    for (const word of sentenceWords) {
+      if ((frequencies.get(word) || 0) >= 2) recurringTerms++;
+    }
+    const hasFactCue = FACT_CUE.test(sentence);
+    if (!anchorHits && !(hasFactCue && recurringTerms >= 1)) return null;
     if (/\b(is defined as|is called|refers to|means|consists of|are called|is known as)\b/i.test(sentence)) score += 3;
     if (/\d|=|->|formula|process|function|because|therefore/i.test(sentence)) score += 1;
-    score += Math.min(sentence.length / 250, 1);
+    score += Math.min(sentence.length / 250, 1) + anchorHits * 2.5;
     return { sentence, index, score, normalized };
   }).filter(item => {
-    if (seen.has(item.normalized)) return false;
+    if (!item || seen.has(item.normalized)) return false;
     seen.add(item.normalized);
     return true;
   }).sort((a, b) => b.score - a.score || a.index - b.index);
