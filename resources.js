@@ -11,7 +11,7 @@
       return;
     }
     var S = window.SANAN;
-    if (!S || !S.sb || document.getElementById("sanan-resources-launcher")) return;
+    if (!S || document.getElementById("sanan-resources-launcher")) return;
 
     var BUCKET = "sanan-media";
     var PREFIX = "resources";
@@ -22,6 +22,8 @@
     style.textContent = [
       "#sanan-resources-launcher{position:fixed;right:16px;bottom:84px;z-index:70;border:1px solid rgba(34,211,238,.55);border-radius:999px;padding:12px 16px;background:linear-gradient(110deg,#083344,#0f172a);color:#a5f3fc;font:700 12px 'Plus Jakarta Sans',system-ui,sans-serif;box-shadow:0 8px 28px #0008,0 0 18px #06b6d433;cursor:pointer}",
       "#sanan-resources-launcher:hover{border-color:#67e8f9;box-shadow:0 8px 30px #0009,0 0 24px #06b6d455}",
+      "#sanan-resources-upload-launcher{position:fixed;right:16px;bottom:140px;z-index:70;border:1px solid rgba(52,211,153,.6);border-radius:999px;padding:11px 15px;background:linear-gradient(110deg,#064e3b,#0f172a);color:#a7f3d0;font:700 12px 'Plus Jakarta Sans',system-ui,sans-serif;box-shadow:0 8px 28px #0008,0 0 18px #10b98133;cursor:pointer}",
+      "#sanan-resources-upload-launcher:hover{border-color:#6ee7b7;box-shadow:0 8px 30px #0009,0 0 24px #10b98155}",
       "#sanan-resources-overlay{position:fixed;inset:0;z-index:120;background:#000c;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:14px;font-family:'Plus Jakarta Sans',system-ui,sans-serif}",
       "#sanan-resources-panel{width:100%;max-width:820px;max-height:92vh;overflow:auto;border:1px solid #155e75;border-radius:18px;background:#080d17;color:#e2e8f0;box-shadow:0 20px 80px #000b}",
       "#sanan-resources-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;background:#080d17;border-bottom:1px solid #164e63}",
@@ -45,7 +47,7 @@
       ".sr-card-actions{display:flex;gap:7px;flex-wrap:wrap}",
       ".sr-empty{padding:22px;border:1px dashed #334155;border-radius:12px;color:#94a3b8;text-align:center;font-size:12px;line-height:1.6}",
       ".sr-status{font-size:11px;color:#6ee7b7;margin-top:8px;line-height:1.5}",
-      "@media(max-width:520px){#sanan-resources-launcher{right:10px;bottom:76px;padding:10px 12px;font-size:11px}#sanan-resources-body{padding:13px}#sanan-resources-panel{max-height:94vh}}"
+      "@media(max-width:520px){#sanan-resources-launcher{right:10px;bottom:76px;padding:10px 12px;font-size:11px}#sanan-resources-upload-launcher{right:10px;bottom:128px;padding:9px 11px;font-size:11px}#sanan-resources-body{padding:13px}#sanan-resources-panel{max-height:94vh}}"
     ].join("\n");
     document.head.appendChild(style);
 
@@ -53,8 +55,21 @@
     launcher.id = "sanan-resources-launcher";
     launcher.type = "button";
     launcher.textContent = "📚 Learning Resources";
-    launcher.addEventListener("click", openLibrary);
+    launcher.addEventListener("click", function () { openLibrary(false); });
     document.body.appendChild(launcher);
+
+    if (S.isAdmin) {
+      var uploadLauncher = el("button", "", "📤 Upload PDF / Image");
+      uploadLauncher.id = "sanan-resources-upload-launcher";
+      uploadLauncher.type = "button";
+      uploadLauncher.title = "Open Learning Resources and choose PDFs or pictures";
+      uploadLauncher.addEventListener("click", function () { openLibrary(true); });
+      document.body.appendChild(uploadLauncher);
+    }
+    S.openLearningResources = function (focusUpload) { openLibrary(!!focusUpload); };
+    window.addEventListener("sanan:open-resources", function (event) {
+      openLibrary(!!(event.detail && event.detail.focusUpload));
+    });
 
     function el(tag, className, text) {
       var node = document.createElement(tag);
@@ -78,7 +93,7 @@
       return ext === "pdf" || ["jpg", "jpeg", "png", "webp", "gif"].indexOf(ext) >= 0;
     }
 
-    function openLibrary() {
+    function openLibrary(focusUpload) {
       var overlay = el("div");
       overlay.id = "sanan-resources-overlay";
       overlay.setAttribute("role", "dialog");
@@ -110,6 +125,10 @@
       });
       document.body.appendChild(overlay);
 
+      if (!S.sb) {
+        body.appendChild(el("p", "sr-note", "The secure storage connection is not ready. Refresh the page and try again."));
+        return;
+      }
       if (!S.user) {
         body.appendChild(el("p", "sr-note", "Please sign in with your student account to view learning resources. The sign-in button is available in the website header."));
         return;
@@ -123,6 +142,9 @@
         input.type = "file";
         input.accept = ".pdf,.jpg,.jpeg,.png,.webp,.gif,application/pdf,image/jpeg,image/png,image/webp,image/gif";
         input.multiple = true;
+        var chooseButton = el("button", "sr-btn", "Choose PDF / Image");
+        chooseButton.type = "button";
+        chooseButton.addEventListener("click", function () { input.click(); });
         var uploadButton = el("button", "sr-btn", "Upload selected files");
         uploadButton.type = "button";
         var status = el("div", "sr-status", "Allowed formats: PDF, JPG, PNG, WEBP, GIF. Maximum 50 MB per file.");
@@ -137,33 +159,35 @@
           uploadButton.disabled = true;
           input.disabled = true;
           var done = 0;
-          for (var i = 0; i < files.length; i++) {
-            var file = files[i];
-            status.textContent = "Uploading " + (i + 1) + " of " + files.length + ": " + file.name;
-            var path = PREFIX + "/" + Date.now() + "-" + i + "-" + safeName(file.name);
-            var uploaded = await S.sb.storage.from(BUCKET).upload(path, file, {
-              contentType: file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream"),
-              cacheControl: "3600",
-              upsert: false
-            });
-            if (uploaded.error) {
-              status.textContent = "Upload stopped at " + file.name + ": " + uploaded.error.message + ". " + done + " file(s) uploaded.";
-              uploadButton.disabled = false;
-              input.disabled = false;
-              return;
+          try {
+            for (var i = 0; i < files.length; i++) {
+              var file = files[i];
+              status.textContent = "Uploading " + (i + 1) + " of " + files.length + ": " + file.name;
+              var path = PREFIX + "/" + Date.now() + "-" + i + "-" + safeName(file.name);
+              var uploaded = await S.sb.storage.from(BUCKET).upload(path, file, {
+                contentType: file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream"),
+                cacheControl: "3600",
+                upsert: false
+              });
+              if (uploaded.error) throw uploaded.error;
+              done++;
             }
-            done++;
+            input.value = "";
+            status.textContent = done + " file(s) uploaded successfully. Your materials are now in Learning Resources.";
+            await loadFiles(true);
+          } catch (error) {
+            status.textContent = "Upload failed: " + (error && error.message ? error.message : String(error)) + ". " + done + " of " + files.length + " file(s) uploaded.";
+          } finally {
+            uploadButton.disabled = false;
+            input.disabled = false;
           }
-          input.value = "";
-          status.textContent = done + " file(s) uploaded successfully.";
-          uploadButton.disabled = false;
-          input.disabled = false;
-          await loadFiles(true);
         });
         uploadBox.appendChild(input);
+        uploadBox.appendChild(chooseButton);
         uploadBox.appendChild(uploadButton);
         uploadBox.appendChild(status);
         body.appendChild(uploadBox);
+        if (focusUpload) input.click();
       }
 
       var actions = el("div", "sr-actions");

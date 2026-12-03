@@ -18,11 +18,24 @@ for (const src of scriptRefs) {
   assert.ok(existsSync(file), "Missing local script referenced by index.html: " + src);
 }
 
-assert.ok(html.includes("await window.SANAN.ready"));
-assert.ok(html.includes('await import("/app.js")'));
+const bootstrap = read("bootstrap.js");
+const resources = read("resources.js");
+assert.ok(html.includes('<script src="/bootstrap.js"></script>'));
+assert.ok(bootstrap.includes("cdn.jsdelivr.net/npm/@supabase/supabase-js"));
+assert.ok(bootstrap.includes("unpkg.com/@supabase/supabase-js"));
+assert.ok(bootstrap.indexOf('await loadScript("/sanan-layer.js")') < bootstrap.indexOf('await loadScript("/resources.js")'));
+assert.ok(bootstrap.includes("await window.SANAN.ready"));
+assert.ok(bootstrap.includes('await import("/app.js")'));
 assert.ok(html.includes("notebooklm-studio.js"));
-assert.ok(html.includes("unpkg.com/@supabase/supabase-js"));
 assert.ok(!html.includes("/vendor/supabase.js"));
+assert.ok(resources.includes("sanan-resources-upload-launcher"));
+assert.ok(resources.includes("openLibrary(true)"));
+assert.ok(resources.includes("function openLibrary(focusUpload)"));
+assert.ok(resources.includes("if (focusUpload) input.click()"));
+assert.ok(resources.includes("Upload failed:"));
+assert.ok(resources.includes("Your materials are now in Learning Resources."));
+new Function(bootstrap);
+new Function(resources);
 
 assert.ok(app.includes('[aiCount,setAiCount]=J.useState(3)'));
 for (const count of [1, 2, 3]) {
