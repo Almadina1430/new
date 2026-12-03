@@ -270,11 +270,12 @@
         "The flashcards array must contain exactly " + count + " objects. The quiz array may contain " + count + " objects."
       ].join("\n");
       var result = await provider.json(prompt);
-      if (!result || !Array.isArray(result.flashcards) || result.flashcards.length < count) {
-        throw new Error("The generator did not return the requested flashcards. Please try again.");
+      if (!result || !Array.isArray(result.flashcards) || result.flashcards.length < 1) {
+        throw new Error((result && result.notice) || "These notes are too short to build reliable flashcards. Paste a few more sentences and try again.");
       }
-      renderCards(result.flashcards.slice(0, count));
-      setStatus(count + " flashcard" + (count === 1 ? "" : "s") + " created from your notes. No external API key was used.", "ok");
+      var made = result.flashcards.slice(0, count);
+      renderCards(made);
+      setStatus(made.length + " flashcard" + (made.length === 1 ? "" : "s") + " created from your notes." + (made.length < count ? " That is all your notes support without repeating themselves; paste more text for more cards." : "") + " Free, no API key used.", "ok");
     } catch (error) {
       setStatus(error && error.message ? error.message : "Flashcards could not be generated. Please try again.", "err");
     } finally {

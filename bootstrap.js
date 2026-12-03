@@ -28,6 +28,7 @@
         await loadScript("https://unpkg.com/@supabase/supabase-js@2.119.0/dist/umd/supabase.js");
       }
 
+      await loadScript("/study-engine.js");
       await loadScript("/sanan-layer.js");
       await loadScript("/resources.js");
       await loadScript("/muslim-archives.js");

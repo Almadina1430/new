@@ -32,6 +32,8 @@
     toast: toast,
     uploadVideo: uploadVideo,
     getVideoMetadata: getVideoMetadata,
+    buildStudyPack: buildStudyPack,
+    renderLectureExtras: renderLectureExtras,
     makeVideoThumbnail: makeVideoThumbnail,
     uploadVideoThumbnail: uploadVideoThumbnail,
   });
@@ -102,7 +104,18 @@
       ? hours + ":" + String(minutes).padStart(2, "0") + ":" + String(secs).padStart(2, "0")
       : minutes + ":" + String(secs).padStart(2, "0");
   }
-  function makeVideoThumbnail(title, topic) {
+  async function getVideoMetadata(source, type) {
+    var info = await getVideoMetadataBase(source, type);
+    var Study = window.SananStudy;
+    if (!info.durationSeconds && info.duration && Study) info.durationSeconds = Study.durationToSeconds(info.duration);
+    if (!info.durationSeconds && Study && source && typeof source !== "string" && typeof source.size === "number") {
+      var sec = await Study.probeDuration(source); // read it from the audio track instead
+      if (sec) { info.durationSeconds = sec; info.duration = formatVideoDuration(sec); }
+    }
+    return info;
+  }
+
+  function makeVideoThumbnail(title, topic, template) {
     function xml(value) {
       return String(value || "").replace(/[&<>"']/g, function (c) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c];
@@ -111,7 +124,8 @@
     var seed = String(title || "Lecture") + String(topic || "");
     var hash = 0;
     for (var i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-    var hue = hash % 360;
+    var hue = template && template.hue != null ? template.hue : hash % 360;
+    var icon = template && template.icon ? xml(template.icon) : "";
     var first = xml(String(title || "Lecture").slice(0, 34));
     var second = xml(String(topic || "SANAN EDU HUB").slice(0, 42));
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">' +
@@ -122,7 +136,8 @@
       '<text x="52" y="66" fill="#67e8f9" font-family="Arial,sans-serif" font-size="13" font-weight="700" letter-spacing="2">SANAN EDU HUB</text>' +
       '<text x="52" y="132" fill="#f8fafc" font-family="Arial,sans-serif" font-size="25" font-weight="700" textLength="390" lengthAdjust="spacingAndGlyphs">' + first + '</text>' +
       '<text x="52" y="166" fill="#cbd5e1" font-family="Arial,sans-serif" font-size="14" textLength="370" lengthAdjust="spacingAndGlyphs">' + second + '</text>' +
-      '<text x="52" y="225" fill="#94a3b8" font-family="Arial,sans-serif" font-size="11" letter-spacing="2">LECTURE VIDEO</text></svg>';
+      '<text x="52" y="225" fill="#94a3b8" font-family="Arial,sans-serif" font-size="11" letter-spacing="2">LECTURE VIDEO</text>' +
+      (icon ? '<text x="392" y="72" font-size="44">' + icon + '</text>' : '') + '</svg>';
     return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
   }
   function ensureYouTubeApi() {
@@ -163,10 +178,9 @@
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        var value = formatVideoDuration(seconds);
         try { if (player && player.destroy) player.destroy(); } catch (_) {}
         if (host.parentNode) host.parentNode.removeChild(host);
-        resolve(value);
+        resolve(seconds > 0 ? seconds : null);
       }
       function poll() {
         if (settled) return;
@@ -195,12 +209,13 @@
       } catch (_) { finish(null); }
     });
   }
-  async function getVideoMetadata(source, type) {
+  async function getVideoMetadataBase(source, type) {
     if (type === "youtube") {
       var id = youtubeVideoId(source);
-      var duration = await getYouTubeDuration(source);
+      var seconds = await getYouTubeDuration(source);
       return {
-        duration: duration,
+        duration: formatVideoDuration(seconds),
+        durationSeconds: seconds,
         thumbnail: id ? "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" : null
       };
     }
@@ -208,7 +223,7 @@
       var isFile = source && typeof source !== "string" && typeof source.size === "number";
       var url = isFile ? URL.createObjectURL(source) : String(source || "");
       var video = document.createElement("video");
-      var duration = null, thumbnail = null, timer = null, settled = false;
+      var duration = null, durationSeconds = null, thumbnail = null, timer = null, settled = false;
       video.preload = "auto";
       video.muted = true;
       video.playsInline = true;
@@ -232,10 +247,11 @@
         clearTimeout(timer);
         try { video.pause(); video.removeAttribute("src"); video.load(); } catch (_) {}
         if (isFile) URL.revokeObjectURL(url);
-        resolve({ duration: duration, thumbnail: thumbnail });
+        resolve({ duration: duration, durationSeconds: durationSeconds, thumbnail: thumbnail });
       }
       video.addEventListener("loadedmetadata", function () {
         duration = formatVideoDuration(video.duration);
+        durationSeconds = isFinite(video.duration) && video.duration > 0 ? video.duration : null;
         if (video.duration > 1) {
           try { video.currentTime = Math.min(1, video.duration / 2); } catch (_) {}
         }
@@ -246,7 +262,7 @@
         finish();
       });
       video.addEventListener("error", finish);
-      timer = setTimeout(finish, 10000);
+      timer = setTimeout(finish, 15000);
       if (!url) return finish();
       video.src = url;
       try { video.load(); } catch (_) { finish(); }
@@ -475,34 +491,264 @@
     }
     return payload.text;
   }
-  if (configured && !window.claude) {
+  if (!window.claude) {
     window.claude = {
       use: async function () {
         var f = async function (input) {
           var msgs = typeof input === "string" ? [{ role: "user", content: input }] : input;
-          return { text: await callAI(msgs) };
+          return { text: window.SananStudy.respond(msgs) };
         };
-        f.json = async function (prompt) {
-          function parseJson(text) {
-            var cleaned = String(text || "").replace(/```json|```/gi, "").trim();
-            var start = cleaned.indexOf("{"), end = cleaned.lastIndexOf("}");
-            if (start < 0 || end < start) throw new Error("The AI response did not contain a complete JSON object.");
-            return JSON.parse(cleaned.slice(start, end + 1));
-          }
-          var first = await callAI([{ role: "user", content: prompt }]);
-          try {
-            return parseJson(first);
-          } catch (parseError) {
-            var retry = await callAI([{
-              role: "user",
-              content: prompt + "\n\nIMPORTANT: Your previous response could not be parsed. Return one complete, valid JSON object only. Do not use markdown fences or add commentary."
-            }]);
-            return parseJson(retry);
-          }
-        };
+        f.json = async function (prompt) { return JSON.parse(window.SananStudy.respond([{ role: "user", content: prompt }])); };
         return f;
       },
     };
+  }
+
+  /* --------------------- study pack: transcript, cards, template, timeline --------------------- */
+  async function buildStudyPack(o, say) {
+    var Study = window.SananStudy, notices = [];
+    say = say || function () {};
+    var transcript = String(o.transcript || "").trim();
+    var durSec = Number(o.durationSeconds) > 0 ? Number(o.durationSeconds) : null;
+    var transcribed = false;
+    if (!transcript && o.file && o.wantStudy !== false) {
+      try {
+        var tx = await Study.transcribe(o.file, { onProgress: say, maxMinutes: 25 });
+        transcript = tx.text; durSec = durSec || tx.durationSeconds; transcribed = true;
+      } catch (e) { notices.push("Automatic transcription did not work: " + (e && e.message || e)); }
+    } else if (!transcript && o.videoType === "youtube" && o.wantStudy !== false) {
+      notices.push("YouTube videos cannot be transcribed automatically. Paste the transcript to get flashcards and a quiz.");
+    }
+    var set = { summary: "", keyConcepts: [], flashcards: [], quiz: [], notice: "" }, state = "skipped";
+    if (o.wantStudy !== false) {
+      say("Creating flashcards and quiz questions…");
+      try {
+        set = Study.generateStudySet({ title: o.title, topic: o.topic, transcript: transcript, count: o.count, quizCount: o.count, difficulty: o.difficulty });
+        state = set.flashcards.length && set.quiz.length ? (set.notice ? "partial" : "ready") : (set.flashcards.length || set.quiz.length ? "partial" : "needs_transcript");
+      } catch (e) { state = "failed"; set.notice = "Study set generation failed: " + (e && e.message || e); }
+    }
+    var tpl = Study.classify({ title: o.title, topic: o.topic, transcript: transcript });
+    var timeline = durSec ? Study.buildTimeline({ durationSeconds: durSec, template: tpl, transcript: transcript }) : null;
+    var message = [set.notice].concat(notices).filter(Boolean).join(" ");
+    if (message && state !== "skipped") toast(message, state === "ready" ? "ok" : "error");
+    return {
+      summary: set.summary || ("Lecture: " + o.title + "."), keyConcepts: set.keyConcepts || [],
+      flashcards: set.flashcards || [], quiz: set.quiz || [], transcript: transcript,
+      template: { id: tpl.id, label: tpl.label, icon: tpl.icon, hue: tpl.hue },
+      timeline: timeline, duration: durSec ? formatVideoDuration(durSec) : null, durationSeconds: durSec,
+      studyStatus: { state: state, message: message, created: (set.flashcards || []).length, quizCreated: (set.quiz || []).length, transcribed: transcribed, at: Date.now() },
+    };
+  }
+
+  /* ---- lecture page panel: template, real timeline, and a Retry button when study material is missing ---- */
+  var busy = {};
+  function lectureSeconds(l) {
+    var S2 = window.SananStudy;
+    return S2.durationToSeconds(l.durationSeconds) || (l.duration && l.duration !== "12:00" ? S2.durationToSeconds(l.duration) : null);
+  }
+  function hasTranscript(l) {
+    var S2 = window.SananStudy; return !!(l.transcript && !S2.isPlaceholder(l.transcript) && l.transcript.split(/\s+/).length > 40);
+  }
+  function renderLectureExtras(el, l) {
+    var Study = window.SananStudy;
+    if (!Study || !l) { if (el) el.innerHTML = ""; return; }
+    var cards = (l.flashcards || []).length, qs = (l.quiz || []).length;
+    var key = [l.id, l.duration, l.durationSeconds, l.timeline && l.timeline.scenes ? l.timeline.scenes.length : 0, cards, qs,
+      l.studyStatus && l.studyStatus.state, S.isAdmin, busy[l.id] || "", hasTranscript(l)].join("|");
+    if (el.__snKey === key && el.firstChild) return;
+    el.__snKey = key; el.innerHTML = "";
+    var tpl = l.template && l.template.id ? Object.assign(Study.templateById(l.template.id), l.template)
+      : Study.classify({ title: l.title, topic: l.topic, description: l.description, transcript: l.transcript });
+    var sec = lectureSeconds(l);
+    var tl = l.timeline && l.timeline.scenes ? l.timeline : (sec ? Study.buildTimeline({ durationSeconds: sec, template: tpl, transcript: l.transcript }) : null);
+    var wrap = h("div", { class: "sn-ex" });
+    var row = h("div", { class: "sn-ex-row" },
+      h("span", { class: "sn-chip", style: "border-color:hsl(" + tpl.hue + ",70%,50%);color:hsl(" + tpl.hue + ",90%,75%)", title: "Visual template chosen from the lecture content" }, (tpl.icon || "🎓") + " " + tpl.label),
+      sec ? h("span", { class: "sn-chip", text: "⏱ " + Study.fmtTime(sec) + " video" }) : h("span", { class: "sn-chip", text: "⏱ Duration not detected" }),
+      tl ? h("span", { class: "sn-chip", text: tl.scenes.length + " scenes" }) : null);
+    wrap.appendChild(row);
+    if (tl) {
+      var bar = h("div", { class: "sn-tl", role: "list" });
+      tl.scenes.forEach(function (sc, i) {
+        var seg = h("div", { class: "sn-seg", role: "listitem", title: Study.fmtTime(sc.start) + " – " + Study.fmtTime(sc.end) + "  " + sc.label,
+          style: "flex:" + Math.max(1, sc.length) + ";background:hsl(" + tpl.hue + ",65%," + (i % 2 ? 38 : 30) + "%)",
+          onclick: function () { var v = document.querySelector("video"); if (v) { try { v.currentTime = sc.start; v.play && v.play(); } catch (_) {} } } });
+        bar.appendChild(seg);
+      });
+      wrap.appendChild(bar);
+      var chaps = h("div", { class: "sn-chaps" });
+      tl.scenes.forEach(function (sc) {
+        chaps.appendChild(h("button", { class: "sn-chap", type: "button", title: "Jump to this scene",
+          onclick: function () { var v = document.querySelector("video"); if (v) { try { v.currentTime = sc.start; v.play && v.play(); } catch (_) {} } } },
+          h("b", { text: Study.fmtTime(sc.start) }), " " + sc.label));
+      });
+      wrap.appendChild(chaps);
+    }
+    if (cards === 0 || qs === 0) {
+      var st = l.studyStatus || {};
+      var warn = h("div", { class: "sn-warn" });
+      warn.appendChild(h("div", { style: "font-weight:700;margin-bottom:4px", text: "⚠ " + (cards === 0 && qs === 0 ? "No flashcards or quiz yet" : "Study material is incomplete") }));
+      warn.appendChild(h("div", { text: st.message || "Flashcards and quizzes are built from the lecture's transcript, and this lecture has none yet." }));
+      if (S.isAdmin && configured) {
+        var status = h("div", { class: "sn-status", text: busy[l.id] || "" });
+        var go = h("button", { class: "sn-btn sn-green", type: "button", style: "margin-top:10px", disabled: busy[l.id] ? "disabled" : false,
+          text: hasTranscript(l) ? "Retry: generate flashcards & quiz" : (l.videoType === "youtube" ? "Generate from pasted transcript" : "Retry: listen to the video & generate") });
+        var ta = null;
+        if (!hasTranscript(l)) {
+          ta = h("textarea", { class: "sn-in", rows: "4", placeholder: "Optional: paste the lecture transcript or notes here (needed for YouTube videos)…", style: "margin-top:10px" });
+          warn.appendChild(ta);
+        }
+        go.addEventListener("click", function () { retryStudy(l, ta && ta.value.trim(), status, el); });
+        warn.appendChild(go); warn.appendChild(status);
+      } else warn.appendChild(h("div", { style: "margin-top:6px;opacity:.8", text: S.isAdmin ? "" : "Your teacher can generate it from the Lecture page." }));
+      wrap.appendChild(warn);
+    }
+    wrap.appendChild(notebookRow(l, tpl, tl, sec));
+    el.appendChild(wrap);
+  }
+
+  /* ---------------- Google NotebookLM hand-off ----------------
+   * Google offers no public NotebookLM API and does not allow it to be embedded in other sites,
+   * so the honest integration is a one-click hand-off: we prepare a clean "source pack"
+   * (summary, key ideas, chapters, full transcript) and open NotebookLM, where it is added as a source. */
+  var NOTEBOOKLM_URL = "https://notebooklm.google.com/";
+  function sourcePack(l, tpl, tl, sec) {
+    var Study = window.SananStudy, out = [];
+    out.push("SANAN EDU HUB — lecture source for NotebookLM");
+    out.push("Title: " + l.title);
+    out.push("Subject: " + (l.topic || tpl.label) + "  (" + tpl.label + ")");
+    if (l.instructor) out.push("Instructor: " + l.instructor);
+    if (sec) out.push("Duration: " + Study.fmtTime(sec));
+    if (l.summary && !Study.isPlaceholder(l.summary) && l.summary.length > 40) out.push("", "SUMMARY", l.summary.replace(/\n\n\(Automatically summarised[^)]*\)\s*$/, ""));
+    var kc = (l.keyConcepts || []).filter(function (k) { return k && k.term; });
+    if (kc.length) { out.push("", "KEY CONCEPTS"); kc.forEach(function (k) { out.push("- " + k.term + (k.definition ? ": " + k.definition : "") + (k.timestamp ? " [" + k.timestamp + "]" : "")); }); }
+    if (tl) { out.push("", "CHAPTERS"); tl.scenes.forEach(function (sc) { out.push(Study.fmtTime(sc.start) + "  " + sc.label); }); }
+    if (hasTranscript(l)) out.push("", "FULL TRANSCRIPT", l.transcript);
+    return out.join("\n");
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function (res, rej) {
+      var ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy") ? res() : rej(new Error("copy blocked")); } catch (e) { rej(e); } ta.remove();
+    });
+  }
+  function notebookRow(l, tpl, tl, sec) {
+    var ready = hasTranscript(l), text = sourcePack(l, tpl, tl, sec);
+    var send = h("button", { class: "sn-btn sn-nbtn", type: "button", disabled: ready ? false : "disabled",
+      title: ready ? "Copies this lecture's text and opens NotebookLM" : "NotebookLM needs text to work with: add a transcript first",
+      onclick: async function () {
+        try { await copyText(text); toast("Lecture text copied ✓  In NotebookLM: New notebook → Add source → Copied text → Paste."); }
+        catch (e) { toast("Could not copy automatically. Use “Download” instead.", "error"); }
+        window.open(NOTEBOOKLM_URL, "_blank", "noopener");
+      } }, "📓 ", h("span", { text: "Send to NotebookLM" }));
+    var dl = h("button", { class: "sn-btn sn-ghost", type: "button", disabled: ready ? false : "disabled", onclick: function () {
+      var blob = new Blob([text], { type: "text/plain;charset=utf-8" }), a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = (l.title || "lecture").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 60) + "-notebooklm.txt";
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    } }, "⬇ ", h("span", { text: "Download .txt" }));
+    var open = h("button", { class: "sn-btn sn-ghost", type: "button", onclick: function () { window.open(NOTEBOOKLM_URL, "_blank", "noopener"); } }, "↗ ", h("span", { text: "Open NotebookLM" }));
+    return h("div", { class: "sn-nb" },
+      h("div", { class: "sn-nb-t", text: "Study with Google NotebookLM" }),
+      h("div", { class: "sn-nb-s", text: ready ? "Add this lecture as a source, then ask NotebookLM for a study guide, FAQ or an Audio Overview." : "NotebookLM works from text. Add or generate this lecture's transcript first." }),
+      h("div", { class: "sn-ex-row", style: "margin-top:8px" }, send, dl, open));
+  }
+
+  /* ---------------- welcome screen ---------------- */
+  function displayName() {
+    var u = session && session.user, n = (S.profile && S.profile.full_name) || (u && u.user_metadata && u.user_metadata.full_name) || "";
+    if (!n && u && u.email) n = u.email.split("@")[0].replace(/[._-]+/g, " ").replace(/\d+/g, "").trim();
+    n = String(n).trim().replace(/\s+/g, " ");
+    return n.replace(/(^|\s)(\p{L})/gu, function (m, a, b) { return a + b.toUpperCase(); }) || "Student";
+  }
+  function goTab(label) {
+    var b = Array.prototype.filter.call(document.querySelectorAll("button"), function (x) { return x.textContent.indexOf(label) >= 0; })[0];
+    if (b) b.click();
+  }
+  function showWelcome(name, first, admin) {
+    if (document.getElementById("sn-welcome")) return;
+    var greet = (CFG.WELCOME_GREETING || "Welcome") + (first ? "" : " back");
+    var ov = h("div", { class: "sn-welcome", id: "sn-welcome", role: "dialog", "aria-modal": "true", "aria-label": greet + ", " + name });
+    var auto = null;
+    function close() { ov.classList.add("out"); setTimeout(function () { ov.remove(); }, 380); document.removeEventListener("keydown", onKey); clearTimeout(auto); }
+    function onKey(e) { if (e.key === "Escape") close(); }
+    document.addEventListener("keydown", onKey);
+    if (!first) auto = setTimeout(close, 9000);
+    var spark = h("div", { class: "sn-sparks", "aria-hidden": "true" });
+    for (var i = 0; i < 16; i++) spark.appendChild(h("span", { style: "left:" + (4 + i * 6) + "%;animation-delay:" + ((i % 8) * 0.5) + "s;animation-duration:" + (6 + (i % 5)) + "s" }));
+    function tile(icon, title, sub, tab) {
+      return h("button", { class: "sn-wtile", type: "button", onclick: function () { close(); if (tab) setTimeout(function () { goTab(tab); }, 420); } },
+        h("span", { class: "sn-wico", text: icon }), h("b", { text: title }), h("small", { text: sub }));
+    }
+    var tiles = [tile("🎞", "Watch lectures", "Learn at your pace", null), tile("🧠", "Practice flashcards", "Remember it for good", "Flashcards"), tile("❓", "Take a quiz", "Test what you know", "Quiz")];
+    if (admin) tiles.push(tile("⚙", "Admin tools", "Add lectures & manage members", null));
+    var tileWrap = h("div", { class: "sn-wtiles" }); tiles.forEach(function (t) { tileWrap.appendChild(t); });
+    var cta = h("button", { class: "sn-btn sn-green sn-wcta", type: "button", onclick: close, text: first ? "Start my journey →" : "Continue learning →" });
+    ov.appendChild(spark);
+    ov.appendChild(h("div", { class: "sn-wcard" },
+      h("div", { class: "sn-wring" }, h("span", { class: "sn-wav", text: name.charAt(0).toUpperCase() })),
+      h("div", { class: "sn-wkick", text: "SANAN EDU HUB  •  " + (admin ? "ADMINISTRATOR" : "MEMBER") }),
+      h("h1", { class: "sn-wh" }, greet + ",", h("br"), h("span", { class: "sn-wname", text: name + (first ? "!" : "") })),
+      h("p", { class: "sn-wp", text: first ? "You have joined the academy 🎉 Your lectures, flashcards and quizzes are ready whenever you are." : "Good to see you again. Pick up right where you left off." }),
+      tileWrap,
+      cta));
+    ov.addEventListener("mousedown", function (e) { if (e.target === ov) close(); });
+    document.body.appendChild(ov);
+    setTimeout(function () { cta.focus(); }, 60);
+  }
+  function maybeWelcome() {
+    if (!configured || !session) return;
+    var uid = session.user.id, first = false, shown = false;
+    try { shown = sessionStorage.getItem("sanan_welcome_shown") === "1"; } catch (e) {}
+    if (shown) return;
+    try { first = !localStorage.getItem("sanan_welcomed_" + uid); sessionStorage.setItem("sanan_welcome_shown", "1"); if (first) localStorage.setItem("sanan_welcomed_" + uid, "1"); } catch (e) {}
+    showWelcome(displayName(), first, S.isAdmin);
+  }
+  S.showWelcome = function () { showWelcome(displayName(), false, S.isAdmin); };
+
+  async function retryStudy(l, pastedText, statusEl, el) {
+    if (!S.isAdmin || !sb) return toast("Only administrators can do this.", "error");
+    var Study = window.SananStudy;
+    function say(m) { busy[l.id] = m; statusEl.textContent = m; }
+    try {
+      say("Working…");
+      var row = await sb.from("sanan_lectures").select("video_path,data").eq("id", l.id).maybeSingle();
+      if (row.error) throw row.error;
+      if (!row.data) throw new Error("This lecture is not saved in the database yet (it is a built-in sample).");
+      var data = Object.assign({}, row.data.data), transcript = pastedText || (hasTranscript(l) ? l.transcript : ""), sec = lectureSeconds(l), got = false;
+      if (!transcript) {
+        var blob = null;
+        if (row.data.video_path) {
+          say("Fetching the saved video…");
+          var dl = await sb.storage.from(BUCKET).download(row.data.video_path);
+          if (dl.error || !dl.data) throw new Error("Could not open the saved video: " + niceError(dl.error));
+          blob = dl.data;
+        } else if (l.videoType !== "youtube" && l.videoUrl) {
+          try { var rr = await fetch(l.videoUrl); blob = await rr.blob(); } catch (_) { throw new Error("The video link does not allow reading its audio. Paste the transcript instead."); }
+        } else throw new Error("YouTube videos cannot be transcribed automatically. Paste the transcript above.");
+        var tx = await Study.transcribe(blob, { onProgress: say, maxMinutes: 25 });
+        transcript = tx.text; sec = sec || tx.durationSeconds; got = true;
+      }
+      say("Creating flashcards and quiz questions…");
+      var set = Study.generateStudySet({ title: l.title, topic: l.topic, description: "", transcript: transcript, count: 10, quizCount: 10, difficulty: "Medium" });
+      var tpl = Study.classify({ title: l.title, topic: l.topic, transcript: transcript });
+      data.transcript = transcript;
+      if (set.flashcards.length) { data.flashcards = set.flashcards; data.summary = set.summary; if (set.keyConcepts.length) data.keyConcepts = set.keyConcepts; }
+      if (set.quiz.length) data.quiz = set.quiz;
+      data.template = { id: tpl.id, label: tpl.label, icon: tpl.icon, hue: tpl.hue };
+      if (sec) { data.durationSeconds = Math.round(sec); data.duration = formatVideoDuration(sec); data.timeline = Study.buildTimeline({ durationSeconds: sec, template: tpl, transcript: transcript }); }
+      var ok = set.flashcards.length && set.quiz.length;
+      data.studyStatus = { state: ok ? (set.notice ? "partial" : "ready") : "needs_transcript", message: set.notice, created: set.flashcards.length, quizCreated: set.quiz.length, transcribed: got, at: Date.now() };
+      var up = await sb.from("sanan_lectures").update({ data: data, title: l.title, updated_at: new Date().toISOString() }).eq("id", l.id);
+      if (up.error) throw up.error;
+      toast(ok ? "Study material created ✓ Reloading…" : (set.notice || "Saved the transcript, but there was not enough text for study items."), ok ? "ok" : "error");
+      busy[l.id] = ""; setTimeout(function () { location.reload(); }, ok ? 900 : 2500);
+    } catch (e) {
+      busy[l.id] = ""; statusEl.textContent = "";
+      toast("Could not finish: " + (e && e.message || e), "error");
+      if (el) { el.__snKey = null; renderLectureExtras(el, l); }
+    }
   }
 
   /* =============================== UI =============================== */
@@ -542,6 +788,37 @@
 .sn-sel{padding:.4rem .5rem;border-radius:.5rem;border:1px solid #1e293b;background:#060910;color:#e2e8f0;font-weight:600;font-size:12px;font-family:inherit}\
 .sn-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:200;max-width:92vw;padding:.65rem 1rem;border-radius:.8rem;background:#06101c;border:1px solid rgba(52,211,153,.5);color:#6ee7b7;font:600 12px 'Plus Jakarta Sans',system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)}\
 .sn-toast.error{border-color:rgba(248,113,113,.6);color:#fca5a5}\
+.sn-nb{margin-top:12px;padding:10px 12px;border-radius:.8rem;border:1px solid rgba(129,140,248,.35);background:linear-gradient(135deg,rgba(49,46,129,.28),rgba(8,47,73,.25))}\
+.sn-nb-t{font-weight:800;font-size:12px;color:#c7d2fe}.sn-nb-s{font-size:11px;color:#94a3b8;margin-top:3px;line-height:1.5}\
+.sn-nbtn{background:linear-gradient(90deg,#6366f1,#22d3ee);color:#fff;border:0}\
+.sn-welcome{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;background:radial-gradient(ellipse at 15% 10%,rgba(34,211,238,.25),transparent 45%),radial-gradient(ellipse at 85% 90%,rgba(167,139,250,.28),transparent 45%),rgba(4,7,14,.94);backdrop-filter:blur(10px);font-family:'Plus Jakarta Sans',system-ui,sans-serif;animation:snFade .45s ease both}\
+.sn-welcome.out{animation:snFadeOut .38s ease both}\
+.sn-sparks span{position:absolute;bottom:-12px;width:7px;height:7px;border-radius:999px;background:linear-gradient(135deg,#67e8f9,#a78bfa);opacity:0;animation:snRise 7s linear infinite}\
+.sn-wcard{position:relative;width:100%;max-width:560px;text-align:center;padding:34px 26px 28px;border-radius:1.6rem;border:1px solid rgba(103,232,249,.35);background:linear-gradient(160deg,rgba(15,23,42,.92),rgba(10,14,23,.96));box-shadow:0 0 70px rgba(34,211,238,.22),0 30px 80px rgba(0,0,0,.6);animation:snPop .6s cubic-bezier(.2,1.2,.3,1) both}\
+.sn-wring{width:92px;height:92px;margin:0 auto 14px;border-radius:999px;padding:4px;background:conic-gradient(from 0deg,#22d3ee,#a78bfa,#34d399,#22d3ee);animation:snSpin 6s linear infinite;display:flex;align-items:center;justify-content:center}\
+.sn-wav{width:100%;height:100%;border-radius:999px;background:#0a0e17;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;color:#e2e8f0;animation:snSpinBack 6s linear infinite}\
+.sn-wkick{font:700 10px 'JetBrains Mono',monospace;letter-spacing:.2em;color:#67e8f9;margin-bottom:10px}\
+.sn-wh{margin:0;font-size:clamp(26px,6vw,40px);line-height:1.15;font-weight:900;color:#f1f5f9;letter-spacing:-.02em}\
+.sn-wname{background:linear-gradient(90deg,#67e8f9,#a5b4fc 55%,#34d399);-webkit-background-clip:text;background-clip:text;color:transparent;word-break:break-word}\
+.sn-wp{margin:12px auto 20px;max-width:420px;font-size:13px;line-height:1.7;color:#94a3b8}\
+.sn-wtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:20px}\
+.sn-wtile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;border-radius:1rem;border:1px solid #1e293b;background:#0b1220;color:#e2e8f0;cursor:pointer;font-family:inherit;transition:all .18s}.sn-wtile:hover{border-color:#22d3ee;transform:translateY(-3px);box-shadow:0 8px 24px rgba(6,182,212,.22)}\
+.sn-wtile b{font-size:12px}.sn-wtile small{font-size:10px;color:#94a3b8}.sn-wico{font-size:22px}\
+.sn-wcta{width:100%;justify-content:center;padding:.85rem;font-size:13px}\
+@keyframes snFade{from{opacity:0}to{opacity:1}}@keyframes snFadeOut{to{opacity:0}}\
+@keyframes snPop{from{opacity:0;transform:translateY(24px) scale(.92)}to{opacity:1;transform:none}}\
+@keyframes snSpin{to{transform:rotate(360deg)}}@keyframes snSpinBack{to{transform:rotate(-360deg)}}\
+@keyframes snRise{0%{opacity:0;transform:translateY(0)}15%{opacity:.9}100%{opacity:0;transform:translateY(-105vh) translateX(24px)}}\
+@media(prefers-reduced-motion:reduce){.sn-welcome,.sn-welcome *{animation:none!important}}\
+.sn-ex{margin:0 0 14px;padding:12px 14px;border:1px solid rgba(34,211,238,.2);border-radius:.9rem;background:#080c15;color:#cbd5e1;font-family:'Plus Jakarta Sans',system-ui,sans-serif}\
+.sn-ex-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\
+.sn-chip{display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid #1e293b;background:#0b1220;font-size:11px;font-weight:700}\
+.sn-tl{display:flex;height:24px;border-radius:8px;overflow:hidden;margin-top:10px;border:1px solid #1e293b}\
+.sn-seg{height:100%;cursor:pointer;border-right:1px solid #0a0e17;min-width:3px;transition:filter .15s}.sn-seg:hover{filter:brightness(1.5)}\
+.sn-chaps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}\
+.sn-chap{padding:3px 8px;border-radius:7px;border:1px solid #1e293b;background:#0b1220;color:#94a3b8;font-size:10px;cursor:pointer;font-family:inherit}.sn-chap b{color:#67e8f9;font-family:'JetBrains Mono',monospace}.sn-chap:hover{border-color:#22d3ee}\
+.sn-warn{margin-top:12px;padding:10px 12px;border-radius:.7rem;background:rgba(120,53,15,.25);border:1px solid rgba(251,191,36,.4);color:#fde68a;font-size:12px;line-height:1.5}\
+.sn-status{margin-top:8px;font-size:11px;color:#67e8f9;font-family:'JetBrains Mono',monospace}\
 @media(max-width:640px){.sn-hide-sm{display:none}#sanan-auth-slot .sn-btn{padding:.42rem .5rem}.sn-modal{border-radius:.9rem}}";
   var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
 
@@ -835,6 +1112,7 @@
   if (!sb) return;
   renderSlot();
   setTimeout(function () { if (startupNotice) whenBody(function () { toast(startupNotice[0], startupNotice[1]); }); }, 1200);
+  setTimeout(function () { whenBody(maybeWelcome); }, 900);
 });
   }
   window.addEventListener("beforeunload", function () { if (userTimer) { clearTimeout(userTimer); saveUser(); } });
