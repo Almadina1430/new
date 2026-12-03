@@ -48,7 +48,7 @@ assert.ok(authLayer.includes("sanan_talking_welcome_shown"));
 assert.ok(authLayer.includes("avatars.githubusercontent.com/u/223660319?v=4"));
 assert.ok(authLayer.includes("setTimeout(showTalkingWelcome, 160)"));
 assert.ok(authLayer.includes("function selectVoice(voices)"));
-assert.ok(authLayer.includes("/\\\\b(?:guy|david|mark|alex|daniel"));
+assert.ok(authLayer.includes("/\\b(?:guy|david|mark|alex|daniel"));
 assert.ok(authLayer.includes("natural|online|neural"));
 assert.ok(authLayer.includes("utterance.pitch = 1.07"));
 assert.ok(authLayer.includes("Playing a young male English voice"));
