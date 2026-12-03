@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import "../study-engine.js";
@@ -11,6 +12,7 @@ const app = read("app.js");
 const quickCards = read("notebooklm-studio.js");
 const offlineAI = read("api/offline-ai.js");
 const studyEngine = read("study-engine.js");
+const studyLanguage = read("study-language.js");
 const sql = read("supabase/setup.sql");
 
 const scriptRefs = Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/gi))
@@ -28,7 +30,67 @@ assert.ok(bootstrap.includes("cdn.jsdelivr.net/npm/@supabase/supabase-js"));
 assert.ok(bootstrap.includes("unpkg.com/@supabase/supabase-js"));
 assert.ok(bootstrap.indexOf('await loadScript("/sanan-layer.js")') < bootstrap.indexOf('await loadScript("/resources.js")'));
 assert.ok(bootstrap.includes("await window.SANAN.ready"));
+assert.ok(bootstrap.includes('await loadScript("/study-language.js")'));
+assert.ok(bootstrap.indexOf('await loadScript("/study-language.js")') < bootstrap.indexOf('await import("/app.js")'));
 assert.ok(bootstrap.includes('await import("/app.js")'));
+assert.ok(studyLanguage.includes("translate.googleapis.com"));
+assert.ok(studyLanguage.includes("Unofficial endpoint"));
+assert.ok(studyLanguage.includes('var LANGUAGES = { en: "English", ur: "Urdu", ps: "Pashto" }'));
+assert.ok(studyLanguage.includes("translateCards"));
+assert.ok(studyLanguage.includes("translateQuiz"));
+new Function(studyLanguage);
+assert.ok(app.includes("setTranslatedCards"));
+assert.ok(app.includes("setTranslatedQuiz"));
+assert.ok(app.includes("translateTexts([answer]"));
+assert.ok(app.includes("studyConcepts.map"));
+assert.ok(app.includes('children:"Urdu / اردو"'));
+assert.ok(app.includes('children:"Pashto / پښتو"'));
+assert.ok(quickCards.includes("sfc-language"));
+assert.ok(quickCards.includes("service.translateCards"));
+new Function(app);
+new Function(quickCards);
+
+// Verify translated choices preserve the stored answer index and original source cards.
+const translationStore = new Map();
+const translationContext = {
+  window: { dispatchEvent() {} },
+  localStorage: {
+    getItem(key) { return translationStore.has(key) ? translationStore.get(key) : null; },
+    setItem(key, value) { translationStore.set(key, String(value)); }
+  },
+  CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } },
+  URLSearchParams,
+  AbortController,
+  fetch: async (url) => {
+    const query = new URL(url).searchParams.get("q") || "";
+    return { ok: true, async json() { return [[["translated:" + query, query]]]; } };
+  },
+  setTimeout,
+  clearTimeout,
+  Promise,
+  Map,
+  Object,
+  JSON,
+  String,
+  Math,
+  Array,
+  Error
+};
+vm.runInNewContext(studyLanguage, translationContext);
+const languageService = translationContext.window.SananStudyLanguage;
+languageService.setLanguage("ur");
+const sourceCardsForTranslation = [{ front: "What is osmosis?", back: "Water moves across a selectively permeable membrane.", category: "Biology" }];
+const translatedCardsForTest = await languageService.translateCards(sourceCardsForTranslation, "ur");
+assert.equal(translatedCardsForTest[0].front, "translated:What is osmosis?");
+assert.equal(translatedCardsForTest[0].back, "translated:Water moves across a selectively permeable membrane.");
+assert.equal(sourceCardsForTranslation[0].front, "What is osmosis.", "Translation must not mutate stored English cards.");
+const sourceQuizForTranslation = [{ question: "What is osmosis?", options: ["Water movement", "Glucose synthesis", "Protein breakdown", "Cell division"], correctIndex: 0, explanation: "Water moves across a selectively permeable membrane." }];
+const translatedQuizForTest = await languageService.translateQuiz(sourceQuizForTranslation, "ps");
+assert.equal(translatedQuizForTest[0].correctIndex, 0, "Translation must preserve the correct answer index.");
+assert.equal(translatedQuizForTest[0].options[0], "translated:Water movement");
+assert.equal(translatedQuizForTest[0].explanation, "translated:Water moves across a selectively permeable membrane.");
+assert.equal(sourceQuizForTranslation[0].options[0], "Water movement", "Translation must not mutate stored English quiz options.");
+
 assert.ok(html.includes("notebooklm-studio.js"));
 assert.ok(!html.includes("/vendor/supabase.js"));
 assert.ok(resources.includes("sanan-resources-upload-launcher"));
