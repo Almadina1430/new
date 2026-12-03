@@ -171,3 +171,19 @@ assert.ok(leaderboardSql.includes("using (user_id = auth.uid())"));
 assert.ok(!leaderboardSql.toLowerCase().includes("email text"));
 new Function(leaderboardLayer);
 console.log("SANAN EDU HUB leaderboard checks passed.");
+
+
+// Urdu and Pashto speech transcription.
+assert.ok(app.includes('value:videoLanguage,onChange:M=>setVideoLanguage(M.target.value)'));
+assert.ok(app.includes('children:"Urdu / اردو"'));
+assert.ok(app.includes('children:"Pashto / پښتو"'));
+assert.ok(app.includes('language:videoLanguage'));
+assert.ok(studyEngine.includes('"Xenova/whisper-tiny"'));
+assert.ok(studyEngine.includes('selectedLanguage === "ur" ? "urdu"'));
+assert.ok(studyEngine.includes('selectedLanguage === "ps" ? "pashto"'));
+assert.ok(studyEngine.includes("if (language) options.language = language;"));
+assert.ok(authLayer.includes('language: o.language || "en"'));
+assert.ok(authLayer.includes('language: data.language || l.language || "en"'));
+new Function(studyEngine);
+new Function(authLayer);
+console.log("SANAN EDU HUB Urdu and Pashto transcription checks passed.");
