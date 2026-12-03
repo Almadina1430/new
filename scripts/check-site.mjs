@@ -63,7 +63,7 @@ const translationContext = {
   AbortController,
   fetch: async (url) => {
     const query = new URL(url).searchParams.get("q") || "";
-    const translated = query.split("ZXQSNANSTUDYSEP9QXZ").map((part) => "translated:" + part).join("ZXQSNANSTUDYSEP9QXZ");
+    const translated = query.split("ZXQSNANSTUDYSEP9QXZ").map((part) => "translated:" + part.trim()).join("ZXQSNANSTUDYSEP9QXZ");
     return { ok: true, async json() { return [[[translated, query]]]; } };
   },
   setTimeout,
