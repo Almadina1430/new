@@ -34,6 +34,12 @@ assert.ok(resources.includes("function openLibrary(focusUpload)"));
 assert.ok(resources.includes("if (focusUpload) input.click()"));
 assert.ok(resources.includes("Upload failed:"));
 assert.ok(resources.includes("Your materials are now in Learning Resources."));
+const authLayer = read("sanan-layer.js");
+assert.ok(authLayer.includes('document.readyState === "loading"'));
+assert.ok(authLayer.includes("function observeAppHeader()"));
+assert.ok(authLayer.includes("Member checking"));
+assert.ok(authLayer.includes('openAdmin("members")'));
+new Function(authLayer);
 new Function(bootstrap);
 new Function(resources);
 

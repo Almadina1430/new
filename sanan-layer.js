@@ -937,7 +937,8 @@
       h("div", { style: "font-weight:800;font-size:13px", text: nm }),
       h("div", { style: "font-size:11px;color:#94a3b8;margin:2px 0 6px;word-break:break-all", text: session.user.email }),
       h("span", { class: "sn-badge " + (S.isAdmin ? "admin" : "member"), text: S.isAdmin ? "ADMINISTRATOR" : "MEMBER" }),
-      S.isAdmin ? h("button", { class: "sn-btn sn-green", type: "button", text: "⚙ Admin panel", onclick: function () { closeMenu(); openAdmin(); } }) : null,
+      S.isAdmin ? h("button", { class: "sn-btn sn-green", type: "button", text: "⚙ Admin panel", onclick: function () { closeMenu(); openAdmin("lectures"); } }) : null,
+      S.isAdmin ? h("button", { class: "sn-btn sn-ghost", type: "button", text: "👥 Member checking", onclick: function () { closeMenu(); openAdmin("members"); } }) : null,
       h("button", { class: "sn-btn sn-ghost", type: "button", text: "Sign out", onclick: async function () {
         await saveUser().catch(function () {});
         await sb.auth.signOut(); rdel(KEY_STATS); rdel(KEY_PROG); location.reload();
@@ -948,9 +949,9 @@
   function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
 
   /* ---- admin panel ---- */
-  function openAdmin() {
+  function openAdmin(initialTab) {
     if (!S.isAdmin) return;
-    var changed = false, tab = "lectures";
+    var changed = false, tab = initialTab === "members" ? "members" : "lectures";
     var body = h("div");
     var mm = modal("Admin panel", true, body, function () { if (changed) location.reload(); });
     function tabs() {
@@ -1107,13 +1108,27 @@
   /* ------------------------- wiring after the app loads ------------------------- */
   if (configured) {
     var mo = new MutationObserver(renderSlot);
-    document.addEventListener("DOMContentLoaded", function () { mo.observe(document.body, { childList: true, subtree: true }); renderSlot(); });
-   S.ready.then(function () {
-  if (!sb) return;
-  renderSlot();
-  setTimeout(function () { if (startupNotice) whenBody(function () { toast(startupNotice[0], startupNotice[1]); }); }, 1200);
-  setTimeout(function () { whenBody(maybeWelcome); }, 900);
-});
+    function observeAppHeader() {
+      if (document.body) {
+        mo.observe(document.body, { childList: true, subtree: true });
+        renderSlot();
+      }
+    }
+    // This file is loaded dynamically after the Supabase CDN. DOMContentLoaded
+    // may already have fired, so handle both early and late script loading.
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", observeAppHeader, { once: true });
+    } else {
+      observeAppHeader();
+    }
+    S.ready.then(function () {
+      if (!sb) return;
+      renderSlot();
+      setTimeout(function () {
+        if (startupNotice) whenBody(function () { toast(startupNotice[0], startupNotice[1]); });
+      }, 1200);
+      setTimeout(function () { whenBody(maybeWelcome); }, 900);
+    });
   }
   window.addEventListener("beforeunload", function () { if (userTimer) { clearTimeout(userTimer); saveUser(); } });
 })();
