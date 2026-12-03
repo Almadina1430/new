@@ -727,7 +727,7 @@
         return;
       }
 
-      var maleName = /\\b(?:guy|david|mark|alex|daniel|christopher|james|matthew|ryan|andrew|eric|aaron|arthur|george|fred|oliver|male|boy)\\b/i;
+      var maleName = /\b(?:guy|david|mark|alex|daniel|christopher|james|matthew|ryan|andrew|eric|aaron|arthur|george|fred|oliver|male|boy)\b/i;
       function selectVoice(voices) {
         var english = voices.filter(function (voice) { return /^en(?:[-_]|$)/i.test(voice.lang || ""); });
         var male = english.filter(function (voice) { return maleName.test(voice.name || ""); });
