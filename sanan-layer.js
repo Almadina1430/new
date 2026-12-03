@@ -726,30 +726,63 @@
         state.textContent = "Voice playback is unavailable in this browser. You can still read the welcome message.";
         return;
       }
+
+      var maleName = /\\b(?:guy|david|mark|alex|daniel|christopher|james|matthew|ryan|andrew|eric|aaron|arthur|george|fred|oliver|male|boy)\\b/i;
+      function selectVoice(voices) {
+        var english = voices.filter(function (voice) { return /^en(?:[-_]|$)/i.test(voice.lang || ""); });
+        var male = english.filter(function (voice) { return maleName.test(voice.name || ""); });
+        male.sort(function (a, b) {
+          function score(voice) {
+            var name = String(voice.name || "");
+            var lang = String(voice.lang || "").toLowerCase();
+            return (/(?:natural|online|neural)/i.test(name) ? 50 : 0) +
+              (/(?:guy|david|mark|alex|daniel|christopher|james|matthew|ryan|andrew|eric|aaron|arthur|george|fred|oliver)/i.test(name) ? 30 : 0) +
+              (lang === "en-us" || lang === "en_us" ? 20 : 0);
+          }
+          return score(b) - score(a);
+        });
+        return { voice: male[0] || english[0] || null, male: !!male[0] };
+      }
+
       try {
         window.speechSynthesis.cancel();
-        var utterance = new window.SpeechSynthesisUtterance(message);
-        utterance.lang = "en-US";
-        utterance.rate = 0.94;
-        utterance.pitch = 1;
-        utterance.volume = 1;
-        var voices = window.speechSynthesis.getVoices();
-        var englishVoice = voices.filter(function (voice) { return /^en[-_]/i.test(voice.lang || ""); })[0];
-        if (englishVoice) utterance.voice = englishVoice;
-        utterance.onstart = function () {
-          panel.classList.add("speaking");
-          state.textContent = "Sanan is speaking";
-        };
-        utterance.onend = function () {
-          panel.classList.remove("speaking");
-          state.textContent = "Welcome to SANAN EDU HUB";
-          autoClose = setTimeout(function () { close(false); }, 2600);
-        };
-        utterance.onerror = function () {
-          panel.classList.remove("speaking");
-          state.textContent = "Tap Replay voice to hear the welcome message";
-        };
-        window.speechSynthesis.speak(utterance);
+        state.textContent = "Preparing a natural male welcome voice…";
+        var attempts = 0;
+        function startWhenReady() {
+          if (!panel.isConnected) return;
+          var voices = window.speechSynthesis.getVoices();
+          if (!voices.length && attempts < 10) {
+            attempts++;
+            setTimeout(startWhenReady, 140);
+            return;
+          }
+
+          var selected = selectVoice(voices);
+          var utterance = new window.SpeechSynthesisUtterance(message);
+          utterance.lang = selected.voice ? selected.voice.lang : "en-US";
+          utterance.rate = 0.98;
+          utterance.pitch = 1.07;
+          utterance.volume = 1;
+          if (selected.voice) utterance.voice = selected.voice;
+          state.textContent = selected.male
+            ? "Playing a young male English voice"
+            : "Playing the best available English voice on this device";
+          utterance.onstart = function () {
+            panel.classList.add("speaking");
+            state.textContent = selected.male ? "Sanan is speaking" : "Welcome message is playing";
+          };
+          utterance.onend = function () {
+            panel.classList.remove("speaking");
+            state.textContent = "Welcome to SANAN EDU HUB";
+            autoClose = setTimeout(function () { close(false); }, 2600);
+          };
+          utterance.onerror = function () {
+            panel.classList.remove("speaking");
+            state.textContent = "Tap Replay voice to hear the welcome message";
+          };
+          window.speechSynthesis.speak(utterance);
+        }
+        startWhenReady();
       } catch (e) {
         panel.classList.remove("speaking");
         state.textContent = "Tap Replay voice to hear the welcome message";
