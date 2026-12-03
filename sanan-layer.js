@@ -666,12 +666,109 @@
     var b = Array.prototype.filter.call(document.querySelectorAll("button"), function (x) { return x.textContent.indexOf(label) >= 0; })[0];
     if (b) b.click();
   }
+  function showTalkingWelcome() {
+    var shownKey = "sanan_talking_welcome_shown";
+    try {
+      if (sessionStorage.getItem(shownKey) === "1") return;
+      sessionStorage.setItem(shownKey, "1");
+    } catch (e) {}
+    if (document.getElementById("sn-talkwelcome")) return;
+
+    var message = "Assalamu Alaikum! Welcome to SANAN EDU HUB. I'm Sanan. You'll learn something new every time. Explore our lectures, learning resources, flashcards and quizzes. Let's get started!";
+    var panel = h("div", { class: "sn-talkwelcome", id: "sn-talkwelcome", role: "status", "aria-live": "polite" });
+    var state = h("div", { class: "sn-talk-state", text: "A welcome message from Sanan" });
+    var autoClose = null;
+
+    function close(stopVoice) {
+      clearTimeout(autoClose);
+      if (stopVoice && window.speechSynthesis) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      document.removeEventListener("keydown", onKey);
+      panel.remove();
+    }
+    function onKey(e) { if (e.key === "Escape") close(true); }
+
+    var photo = h("img", {
+      src: "https://avatars.githubusercontent.com/u/223660319?v=4",
+      alt: "Sanan Nasir",
+      loading: "eager"
+    });
+    photo.onerror = function () { photo.style.display = "none"; };
+    var bars = h("span", { class: "sn-talk-bars", "aria-hidden": "true" },
+      h("i"), h("i"), h("i"), h("i"), h("i"));
+    var photoWrap = h("div", { class: "sn-talk-photo-wrap" },
+      h("span", { class: "sn-talk-fallback", text: "SN" }), photo, bars);
+
+    var replay = h("button", {
+      class: "sn-btn sn-ghost",
+      type: "button",
+      onclick: speak,
+      "aria-label": "Replay the welcome voice"
+    }, "🔊 Replay voice");
+    var dismiss = h("button", {
+      class: "sn-talk-close",
+      type: "button",
+      onclick: function () { close(true); },
+      "aria-label": "Close welcome message"
+    }, "×");
+    var copy = h("div", { class: "sn-talk-copy" },
+      h("div", { class: "sn-talk-kicker", text: "SANAN EDU HUB • FOUNDER" }),
+      h("p", { class: "sn-talk-message", text: message }),
+      h("div", { class: "sn-talk-actions" }, replay, dismiss),
+      state
+    );
+
+    function speak() {
+      clearTimeout(autoClose);
+      if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") {
+        panel.classList.remove("speaking");
+        state.textContent = "Voice playback is unavailable in this browser. You can still read the welcome message.";
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        var utterance = new window.SpeechSynthesisUtterance(message);
+        utterance.lang = "en-US";
+        utterance.rate = 0.94;
+        utterance.pitch = 1;
+        utterance.volume = 1;
+        var voices = window.speechSynthesis.getVoices();
+        var englishVoice = voices.filter(function (voice) { return /^en[-_]/i.test(voice.lang || ""); })[0];
+        if (englishVoice) utterance.voice = englishVoice;
+        utterance.onstart = function () {
+          panel.classList.add("speaking");
+          state.textContent = "Sanan is speaking";
+        };
+        utterance.onend = function () {
+          panel.classList.remove("speaking");
+          state.textContent = "Welcome to SANAN EDU HUB";
+          autoClose = setTimeout(function () { close(false); }, 2600);
+        };
+        utterance.onerror = function () {
+          panel.classList.remove("speaking");
+          state.textContent = "Tap Replay voice to hear the welcome message";
+        };
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        panel.classList.remove("speaking");
+        state.textContent = "Tap Replay voice to hear the welcome message";
+      }
+    }
+
+    panel.appendChild(photoWrap);
+    panel.appendChild(copy);
+    document.body.appendChild(panel);
+    document.addEventListener("keydown", onKey);
+    setTimeout(speak, 120);
+  }
+
   function showWelcome(name, first, admin) {
     if (document.getElementById("sn-welcome")) return;
     var greet = (CFG.WELCOME_GREETING || "Welcome") + (first ? "" : " back");
     var ov = h("div", { class: "sn-welcome", id: "sn-welcome", role: "dialog", "aria-modal": "true", "aria-label": greet + ", " + name });
     var auto = null;
-    function close() { ov.classList.add("out"); setTimeout(function () { ov.remove(); }, 380); document.removeEventListener("keydown", onKey); clearTimeout(auto); }
+    function close() { ov.classList.add("out"); setTimeout(function () { ov.remove(); setTimeout(showTalkingWelcome, 160); }, 380); document.removeEventListener("keydown", onKey); clearTimeout(auto); }
     function onKey(e) { if (e.key === "Escape") close(); }
     document.addEventListener("keydown", onKey);
     if (!first) auto = setTimeout(close, 9000);
@@ -810,6 +907,20 @@
 @keyframes snSpin{to{transform:rotate(360deg)}}@keyframes snSpinBack{to{transform:rotate(-360deg)}}\
 @keyframes snRise{0%{opacity:0;transform:translateY(0)}15%{opacity:.9}100%{opacity:0;transform:translateY(-105vh) translateX(24px)}}\
 @media(prefers-reduced-motion:reduce){.sn-welcome,.sn-welcome *{animation:none!important}}\
+.sn-talkwelcome{position:fixed;z-index:310;right:18px;bottom:18px;display:flex;align-items:center;gap:14px;width:min(440px,calc(100vw - 36px));padding:14px;border:1px solid rgba(103,232,249,.42);border-radius:1.15rem;background:linear-gradient(145deg,rgba(10,20,35,.97),rgba(7,12,22,.98));box-shadow:0 18px 55px rgba(0,0,0,.55),0 0 28px rgba(34,211,238,.16);color:#e2e8f0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;animation:snTalkIn .38s cubic-bezier(.2,1,.3,1) both}\
+.sn-talk-photo-wrap{position:relative;flex:0 0 88px;width:88px;height:88px;border-radius:50%;padding:4px;background:conic-gradient(#22d3ee,#a78bfa,#34d399,#22d3ee);box-shadow:0 0 22px rgba(34,211,238,.22)}\
+.sn-talk-photo-wrap:after{content:'';position:absolute;inset:-5px;border:1px solid rgba(103,232,249,.28);border-radius:50%;pointer-events:none}\
+.sn-talk-photo-wrap img{position:relative;z-index:1;display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;border:2px solid #08111f}\
+.sn-talk-fallback{position:absolute;inset:4px;display:grid;place-items:center;border-radius:50%;background:#0b1423;color:#bae6fd;font-size:1.65rem;font-weight:900}\
+.sn-talk-bars{position:absolute;z-index:2;left:50%;bottom:-4px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:3px;height:19px;padding:3px 7px;border:1px solid rgba(103,232,249,.4);border-radius:999px;background:#07111f}\
+.sn-talk-bars i{display:block;width:3px;height:5px;border-radius:4px;background:#67e8f9;transform-origin:center;animation:none}\
+.sn-talkwelcome.speaking .sn-talk-photo-wrap{animation:snTalkPulse .7s ease-in-out infinite alternate}\
+.sn-talkwelcome.speaking .sn-talk-bars i{animation:snTalkBar .42s ease-in-out infinite alternate}\
+.sn-talkwelcome.speaking .sn-talk-bars i:nth-child(2){animation-delay:.08s}.sn-talkwelcome.speaking .sn-talk-bars i:nth-child(3){animation-delay:.16s}.sn-talkwelcome.speaking .sn-talk-bars i:nth-child(4){animation-delay:.04s}.sn-talkwelcome.speaking .sn-talk-bars i:nth-child(5){animation-delay:.12s}\
+.sn-talk-copy{flex:1;min-width:0}.sn-talk-kicker{font:700 9px 'JetBrains Mono',monospace;letter-spacing:.12em;color:#67e8f9;margin-bottom:6px}.sn-talk-message{margin:0;color:#e2e8f0;font-size:12px;line-height:1.55}.sn-talk-actions{display:flex;align-items:center;gap:8px;margin-top:9px}.sn-talk-close{width:30px;height:30px;border:1px solid #334155;border-radius:9px;background:#0b1423;color:#cbd5e1;font-size:20px;line-height:1;cursor:pointer}.sn-talk-close:hover{border-color:#67e8f9;color:#fff}.sn-talk-state{margin-top:7px;color:#94a3b8;font-size:10px}\
+@keyframes snTalkIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}@keyframes snTalkPulse{from{transform:scale(1)}to{transform:scale(1.045)}}@keyframes snTalkBar{from{transform:scaleY(.35)}to{transform:scaleY(1.65)}}\
+@media(max-width:520px){.sn-talkwelcome{right:12px;bottom:12px;width:calc(100vw - 24px);gap:10px;padding:11px}.sn-talk-photo-wrap{flex-basis:70px;width:70px;height:70px}.sn-talk-message{font-size:11px}.sn-talk-kicker{font-size:8px}}\
+@media(prefers-reduced-motion:reduce){.sn-talkwelcome,.sn-talkwelcome *{animation:none!important}}\
 .sn-ex{margin:0 0 14px;padding:12px 14px;border:1px solid rgba(34,211,238,.2);border-radius:.9rem;background:#080c15;color:#cbd5e1;font-family:'Plus Jakarta Sans',system-ui,sans-serif}\
 .sn-ex-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\
 .sn-chip{display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid #1e293b;background:#0b1220;font-size:11px;font-weight:700}\
