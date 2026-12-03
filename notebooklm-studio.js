@@ -220,9 +220,10 @@
     var service = window.SananStudyLanguage;
     var language = service ? service.getLanguage() : "en";
     var displayCards = sourceCards;
+    var translated = true;
     if (service && language !== "en") {
       try { displayCards = await service.translateCards(sourceCards, language); }
-      catch (error) { setStatus("Translation is unavailable. Showing the English cards instead.", "err"); }
+      catch (error) { translated = false; setStatus("Translation is unavailable. Showing the English cards instead.", "err"); }
     }
     list.innerHTML = "";
     displayCards.forEach(function (item, index) {
@@ -231,6 +232,7 @@
       var top = document.createElement("div");
       top.className = "sfc-card-top";
       var category = document.createElement("span");
+      category.dir = "auto";
       category.textContent = String(item.category || "Study card");
       var number = document.createElement("span");
       number.className = "sfc-card-number";
@@ -240,9 +242,11 @@
 
       var question = document.createElement("div");
       question.className = "sfc-card-text sfc-card-question";
+      question.dir = "auto";
       question.textContent = String(item.front || "Review the key concept.");
       var answer = document.createElement("div");
       answer.className = "sfc-card-text sfc-card-answer";
+      answer.dir = "auto";
       answer.textContent = String(item.back || "Review the supplied notes.");
       var flip = document.createElement("button");
       flip.type = "button";
@@ -255,6 +259,7 @@
       card.appendChild(flip);
       list.appendChild(card);
     });
+    return translated;
   }
 
   async function generateCards() {
@@ -294,8 +299,8 @@
         throw new Error((result && result.notice) || "These notes are too short to build reliable flashcards. Paste a few more sentences and try again.");
       }
       var made = result.flashcards.slice(0, count);
-      await renderCards(made);
-      setStatus(made.length + " flashcard" + (made.length === 1 ? "" : "s") + " created from your notes." + (made.length < count ? " That is all your notes support without repeating themselves; paste more text for more cards." : "") + " Free, no API key used.", "ok");
+      var translated = await renderCards(made);
+      setStatus(made.length + " flashcard" + (made.length === 1 ? "" : "s") + " created from your notes." + (made.length < count ? " That is all your notes support without repeating themselves; paste more text for more cards." : "") + (translated ? "" : " Translation is unavailable, so English is shown.") + " Free, no API key used.", translated ? "ok" : "err");
     } catch (error) {
       setStatus(error && error.message ? error.message : "Flashcards could not be generated. Please try again.", "err");
     } finally {
