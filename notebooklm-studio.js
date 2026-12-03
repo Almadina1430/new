@@ -5,6 +5,7 @@
   window.__SANAN_FLASHCARDS_STUDIO__ = true;
 
   var overlay = null;
+  var sourceCards = [];
 
   function addStyles() {
     if (document.getElementById("sfc-styles")) return;
@@ -73,6 +74,7 @@
       "  <div class='sfc-kicker'>Free in-site study tool</div>",
       "  <h1 class='sfc-title'>Study <span>Flashcards</span></h1>",
       "  <p class='sfc-lead'>Create 1, 2, or 3 revision cards from your lecture notes. Everything stays inside SANAN EDU HUB. No Google redirect and no AI API key.</p>",
+      "  <div style='display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px'><label for='sfc-language' class='sfc-label' style='margin:0'>STUDY LANGUAGE</label><select id='sfc-language' class='sfc-select' style='max-width:220px'><option value='en'>English</option><option value='ur'>Urdu / اردو</option><option value='ps'>Pashto / پښتو</option></select></div>",
       "  <div class='sfc-workspace'>",
       "   <section class='sfc-panel'>",
       "    <h2>Your lecture material</h2>",
@@ -105,6 +107,15 @@
     ].join("");
 
     document.body.appendChild(overlay);
+    var languageSelect = overlay.querySelector("#sfc-language");
+    var languageService = window.SananStudyLanguage;
+    if (languageService) languageSelect.value = languageService.getLanguage();
+    languageSelect.addEventListener("change", async function () {
+      if (languageService) languageService.setLanguage(languageSelect.value);
+      if (!sourceCards.length) return;
+      setStatus("Updating flashcards to " + languageSelect.options[languageSelect.selectedIndex].text + "...", "");
+      await renderCards(sourceCards);
+    });
     overlay.addEventListener("click", function (event) {
       if (event.target.closest("[data-sfc-close]")) hidePage();
       var flip = event.target.closest("[data-sfc-flip]");
@@ -198,14 +209,23 @@
     root.querySelector("#sfc-notes").value = "";
     root.querySelector("#sfc-text-file").value = "";
     root.querySelector("#sfc-count").value = "3";
+    sourceCards = [];
     root.querySelector("#sfc-card-list").innerHTML = "<div class='sfc-empty'>Your flashcards will appear here.</div>";
     setStatus("Form cleared. Paste notes or choose a lecture to start again.", "");
   }
 
-  function renderCards(cards) {
+  async function renderCards(cards) {
     var list = buildOverlay().querySelector("#sfc-card-list");
+    sourceCards = Array.isArray(cards) ? cards.slice() : [];
+    var service = window.SananStudyLanguage;
+    var language = service ? service.getLanguage() : "en";
+    var displayCards = sourceCards;
+    if (service && language !== "en") {
+      try { displayCards = await service.translateCards(sourceCards, language); }
+      catch (error) { setStatus("Translation is unavailable. Showing the English cards instead.", "err"); }
+    }
     list.innerHTML = "";
-    cards.forEach(function (item, index) {
+    displayCards.forEach(function (item, index) {
       var card = document.createElement("article");
       card.className = "sfc-flashcard";
       var top = document.createElement("div");
@@ -274,7 +294,7 @@
         throw new Error((result && result.notice) || "These notes are too short to build reliable flashcards. Paste a few more sentences and try again.");
       }
       var made = result.flashcards.slice(0, count);
-      renderCards(made);
+      await renderCards(made);
       setStatus(made.length + " flashcard" + (made.length === 1 ? "" : "s") + " created from your notes." + (made.length < count ? " That is all your notes support without repeating themselves; paste more text for more cards." : "") + " Free, no API key used.", "ok");
     } catch (error) {
       setStatus(error && error.message ? error.message : "Flashcards could not be generated. Please try again.", "err");
