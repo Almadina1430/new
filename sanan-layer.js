@@ -710,7 +710,7 @@
     var transcribed = false;
     if (!transcript && o.file && o.wantStudy !== false) {
       try {
-        var tx = await Study.transcribe(o.file, { onProgress: say, maxMinutes: 25 });
+        var tx = await Study.transcribe(o.file, { onProgress: say, maxMinutes: 25, language: o.language || "en" });
         transcript = tx.text; durSec = durSec || tx.durationSeconds; transcribed = true;
       } catch (e) { notices.push("Automatic transcription did not work: " + (e && e.message || e)); }
     } else if (!transcript && o.videoType === "youtube" && o.wantStudy !== false) {
@@ -1054,7 +1054,7 @@
         } else if (l.videoType !== "youtube" && l.videoUrl) {
           try { var rr = await fetch(l.videoUrl); blob = await rr.blob(); } catch (_) { throw new Error("The video link does not allow reading its audio. Paste the transcript instead."); }
         } else throw new Error("YouTube videos cannot be transcribed automatically. Paste the transcript above.");
-        var tx = await Study.transcribe(blob, { onProgress: say, maxMinutes: 25 });
+        var tx = await Study.transcribe(blob, { onProgress: say, maxMinutes: 25, language: data.language || l.language || "en" });
         transcript = tx.text; sec = sec || tx.durationSeconds; got = true;
       }
       say("Creating flashcards and quiz questions…");
