@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import "../study-engine.js";
 
 const root = process.cwd();
 const read = (file) => readFileSync(resolve(root, file), "utf8");
@@ -59,6 +60,37 @@ assert.ok(offlineAI.includes('Math.min(input.quizCount, selected.length)'));
 assert.ok(offlineAI.includes('Add more lesson text to reach the requested minimum.'));
 assert.ok(!offlineAI.includes('facts[i % facts.length]'));
 assert.ok(!offlineAI.includes('selected[index % selected.length]'));
+
+const studySamples = [
+  "Photosynthesis is defined as the process by which green plants convert light energy into chemical energy.",
+  "Cellular respiration is defined as the process by which cells release chemical energy stored in glucose.",
+  "Diffusion is defined as the movement of particles from a region of higher concentration to lower concentration.",
+  "Osmosis is defined as the movement of water across a selectively permeable membrane.",
+  "Enzymes are defined as biological catalysts that speed up chemical reactions without being consumed.",
+  "Mitosis is defined as the division of a cell nucleus into two genetically identical nuclei.",
+  "Meiosis is defined as a type of cell division that produces four haploid daughter cells.",
+  "Homeostasis is defined as the maintenance of stable internal conditions within an organism.",
+  "Active transport is defined as the movement of substances against a concentration gradient using energy.",
+  "DNA is defined as the molecule that stores hereditary information in living organisms.",
+  "RNA is defined as a nucleic acid involved in expressing genetic information and protein synthesis.",
+  "Transpiration is defined as the loss of water vapour from the aerial parts of plants.",
+  "Filtration is defined as the movement of fluid and small solutes across a pressure-driven membrane.",
+  "Fermentation is defined as an anaerobic process that releases energy from organic molecules.",
+  "Ecology is defined as the study of relationships between organisms and their environment."
+].join(" ");
+const generated = globalThis.SananStudy.generateStudySet({
+  title: "Biology fundamentals",
+  topic: "Biology",
+  transcript: studySamples,
+  count: 1,
+  quizCount: 1,
+  difficulty: "Medium"
+});
+assert.equal(generated.stats.requestedCards, 10, "The generator must enforce at least 10 flashcards.");
+assert.equal(generated.stats.requestedQuestions, 10, "The generator must enforce at least 10 quiz questions.");
+assert.equal(generated.flashcards.length, 10, "A sufficiently detailed lesson must generate 10 flashcards.");
+assert.equal(generated.quiz.length, 10, "A sufficiently detailed lesson must generate 10 quiz questions.");
+assert.equal(generated.notice, "", "A complete 10+ item set should not show a shortfall notice.");
 
 assert.ok(quickCards.includes("Quick Cards"));
 assert.ok(app.includes("sanan-header-inner"));
