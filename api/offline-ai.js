@@ -21,7 +21,7 @@ function splitSentences(value) {
 }
 function usableFact(sentence) {
   const text = clean(sentence);
-  const count = text.split(/\\s+/).filter(Boolean).length;
+  const count = text.split(/\s+/).filter(Boolean).length;
   if (count < 6 || count > 48 || text.length < 32 || text.length > 320) return false;
   if (/\?\s*$/.test(text) || /https?:|www\./i.test(text) || STUDY_FILLER.test(text)) return false;
   if (/^(?:introduction|overview|lesson|lecture|topic|chapter|subject|key points|study notes|summary)\b/i.test(text)) return false;
