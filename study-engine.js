@@ -77,6 +77,9 @@
     var w = s.text.split(/\s+/).length;
     if (w < 6 || w > 48 || s.text.length < 32 || s.text.length > 320) return false;
     if (/\?\s*$/.test(s.text) || /https?:|www\./i.test(s.text) || FILLER.test(s.text)) return false;
+    if (/^(?:introduction|overview|lesson|lecture|topic|chapter|subject|key points|study notes|summary)\b/i.test(s.text)) return false;
+    if (/^(?:this|today's)\s+(?:lesson|video|lecture|class|course|channel)\b/i.test(s.text)) return false;
+    if (!FACT_CUE.test(s.text)) return false;
     var letters = (s.text.match(/\p{L}/gu) || []).length;
     return letters / s.text.length > 0.6;
   }
@@ -120,16 +123,23 @@
 
   function pickFacts(sents, A, anchors, limit) {
     var cand = sents.filter(usable).map(function (s, idx) {
-      var uniq = new Set(s.tokens), score = 0;
-      uniq.forEach(function (t) { score += A.weight[t] || 0; });
+      var uniq = new Set(s.tokens), score = 0, anchorHits = 0, recurringTerms = 0;
+      uniq.forEach(function (t) {
+        score += A.weight[t] || 0;
+        if (anchors.has(t)) anchorHits++;
+      });
       var terms = termsIn(s.text, A);
-      terms.forEach(function (x) { if (x.term.indexOf(" ") > 0) score += x.w * 0.5; });
+      terms.forEach(function (x) {
+        if (x.term.indexOf(" ") > 0) score += x.w * 0.5;
+        if ((A.uni[x.term] || A.bi[x.term] || 0) >= 2) recurringTerms++;
+      });
+      if (!anchorHits && !(FACT_CUE.test(s.text) && (recurringTerms >= 1 || terms.length >= 2))) return null;
       score = score / Math.sqrt(1 + s.text.length / 40);
       if (/\b(is defined as|is called|refers to|means|are called|is known as|consists of|is a|is an|are)\b/i.test(s.text)) score += 2;
       if (/\d|=|formula|because|therefore|for example|such as/i.test(s.text)) score += 1;
-      s.tokens.forEach(function (t) { if (anchors.has(t)) score += 1; });
+      score += anchorHits * 2.5;
       return { sentence: s.text, t: s.t, pos: idx, score: score, tokens: s.tokens, terms: terms };
-    });
+    }).filter(Boolean);
     var seenKey = {}, uniq = cand.filter(function (c) {
       var k = c.sentence.toLowerCase().replace(/[^a-z0-9\p{L}]+/gu, " ").trim();
       if (seenKey[k]) return false; seenKey[k] = 1; return true;
@@ -195,15 +205,21 @@
     var out = { summary: "", keyConcepts: [], flashcards: [], quiz: [], notice: "", stats: { requestedCards: want, requestedQuestions: wantQ, sentences: 0 } };
 
     var sents = sentencesOf(text);
-    out.stats.sentences = sents.filter(usable).length;
+    var contentSents = sents.filter(usable);
+    out.stats.sentences = contentSents.length;
     var anchors = new Set(words(title + " " + topic).filter(isContent));
     if (out.stats.sentences < 3) {
-      out.notice = "There is not enough lecture text yet to build reliable flashcards. Add the video's transcript or notes (or let the site transcribe the video), then try again.";
-      out.summary = "No transcript or notes are attached to this lecture yet, so no summary could be written.";
+      out.notice = "There is not enough subject-specific lecture content yet. Add the actual explanation or transcript, then try again.";
+      out.summary = "No subject-specific lecture content could be identified, so no summary was generated.";
       return out;
     }
-    var A = analyse(sents, anchors);
-    var facts = pickFacts(sents, A, anchors, Math.max(want, wantQ) + 4);
+    var A = analyse(contentSents, anchors);
+    var facts = pickFacts(contentSents, A, anchors, Math.max(want, wantQ) + 4);
+    if (facts.length < 3) {
+      out.notice = "I could not identify enough subject-specific facts in this transcript. Add the main lesson explanation or more detailed notes, then try again.";
+      out.summary = "Introductory talk and general presentation text were excluded. More subject-specific content is needed.";
+      return out;
+    }
     var pool = Object.keys(A.weight).filter(function (k) { return A.weight[k] >= 1.5 || k.indexOf(" ") > 0; })
       .sort(function (a, b) { return A.weight[b] - A.weight[a]; }).slice(0, 80);
     var rand = rng(hash(title + "|" + topic + "|" + text.length));
