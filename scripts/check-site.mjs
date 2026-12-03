@@ -34,7 +34,7 @@ assert.ok(bootstrap.includes('await loadScript("/study-language.js")'));
 assert.ok(bootstrap.indexOf('await loadScript("/study-language.js")') < bootstrap.indexOf('await import("/app.js")'));
 assert.ok(bootstrap.includes('await import("/app.js")'));
 assert.ok(studyLanguage.includes("translate.googleapis.com"));
-assert.ok(studyLanguage.includes("Unofficial endpoint"));
+assert.ok(studyLanguage.includes("unofficial endpoint"));
 assert.ok(studyLanguage.includes('var LANGUAGES = { en: "English", ur: "Urdu", ps: "Pashto" }'));
 assert.ok(studyLanguage.includes("translateCards"));
 assert.ok(studyLanguage.includes("translateQuiz"));
