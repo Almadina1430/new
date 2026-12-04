@@ -130,7 +130,7 @@
     var seed = String(title || "Lecture") + String(topic || "");
     var hash = 0;
     for (var i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-    var hue = template && template.hue != null ? template.hue : hash % 360;
+    var hue = template && template.hue != null && template.id && template.id !== "general" ? template.hue : hash % 360;
     var icon = template && template.icon ? xml(template.icon) : "";
     var first = xml(String(title || "Lecture").slice(0, 34));
     var second = xml(String(topic || "SANAN EDU HUB").slice(0, 42));
@@ -741,10 +741,38 @@
   }
 
   /* ---- lecture page panel: template, real timeline, and a Retry button when study material is missing ---- */
-  var busy = {};
+  var busy = {}, durationFix = {}, durationSaved = {};
+
+  /* The real <video> knows its true length. When a lecture plays, correct any wrong/missing duration (and save it if admin). */
+  document.addEventListener("loadedmetadata", function (e) {
+    try {
+      var v = e.target, l = S.currentLecture;
+      if (!l || !v || v.tagName !== "VIDEO" || !isFinite(v.duration) || v.duration < 1) return;
+      var real = Math.round(v.duration), known = lectureSeconds(l);
+      if (known && Math.abs(known - real) <= 2) return;
+      durationFix[l.id] = real;
+      if (S.currentPanel) { S.currentPanel.__snKey = null; renderLectureExtras(S.currentPanel, l); }
+      persistDuration(l, real);
+    } catch (err) { console.warn("[SANAN] duration check", err); }
+  }, true);
+  async function persistDuration(l, sec) {
+    if (!configured || !sb || !S.isAdmin || durationSaved[l.id] === sec) return;
+    durationSaved[l.id] = sec;
+    try {
+      var row = await sb.from("sanan_lectures").select("data").eq("id", l.id).maybeSingle();
+      if (row.error || !row.data) return;
+      var d = Object.assign({}, row.data.data), Study = window.SananStudy;
+      var tpl = Study.classify({ title: l.title, topic: l.topic, description: l.description, transcript: d.transcript });
+      d.durationSeconds = sec; d.duration = formatVideoDuration(sec);
+      d.template = { id: tpl.id, label: tpl.label, icon: tpl.icon, hue: tpl.hue };
+      d.timeline = Study.buildTimeline({ durationSeconds: sec, template: tpl, transcript: d.transcript });
+      var up = await sb.from("sanan_lectures").update({ data: d, updated_at: new Date().toISOString() }).eq("id", l.id);
+      if (!up.error) toast("Video length corrected to " + formatVideoDuration(sec) + " ✓");
+    } catch (err) { console.warn("[SANAN] could not save duration", err); }
+  }
   function lectureSeconds(l) {
     var S2 = window.SananStudy;
-    return S2.durationToSeconds(l.durationSeconds) || (l.duration && l.duration !== "12:00" ? S2.durationToSeconds(l.duration) : null);
+    return durationFix[l.id] || S2.durationToSeconds(l.durationSeconds) || (l.duration && l.duration !== "12:00" ? S2.durationToSeconds(l.duration) : null);
   }
   function hasTranscript(l) {
     var S2 = window.SananStudy; return !!(l.transcript && !S2.isPlaceholder(l.transcript) && l.transcript.split(/\s+/).length > 40);
@@ -753,14 +781,14 @@
     var Study = window.SananStudy;
     if (!Study || !l) { if (el) el.innerHTML = ""; return; }
     var cards = (l.flashcards || []).length, qs = (l.quiz || []).length;
-    var key = [l.id, l.duration, l.durationSeconds, l.timeline && l.timeline.scenes ? l.timeline.scenes.length : 0, cards, qs,
+    var key = [l.id, l.duration, l.durationSeconds, durationFix[l.id] || "", l.title, l.topic, l.timeline && l.timeline.scenes ? l.timeline.scenes.length : 0, cards, qs,
       l.studyStatus && l.studyStatus.state, S.isAdmin, busy[l.id] || "", hasTranscript(l)].join("|");
     if (el.__snKey === key && el.firstChild) return;
     el.__snKey = key; el.innerHTML = "";
-    var tpl = l.template && l.template.id ? Object.assign(Study.templateById(l.template.id), l.template)
-      : Study.classify({ title: l.title, topic: l.topic, description: l.description, transcript: l.transcript });
+    var tpl = Study.classify({ title: l.title, topic: l.topic, description: l.description, transcript: l.transcript });
     var sec = lectureSeconds(l);
-    var tl = l.timeline && l.timeline.scenes ? l.timeline : (sec ? Study.buildTimeline({ durationSeconds: sec, template: tpl, transcript: l.transcript }) : null);
+    var tl = sec ? Study.buildTimeline({ durationSeconds: sec, template: tpl, transcript: l.transcript }) : (l.timeline && l.timeline.scenes ? l.timeline : null);
+    S.currentLecture = l; S.currentPanel = el;
     var wrap = h("div", { class: "sn-ex" });
     var row = h("div", { class: "sn-ex-row" },
       h("span", { class: "sn-chip", style: "border-color:hsl(" + tpl.hue + ",70%,50%);color:hsl(" + tpl.hue + ",90%,75%)", title: "Visual template chosen from the lecture content" }, (tpl.icon || "🎓") + " " + tpl.label),

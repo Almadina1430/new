@@ -364,46 +364,76 @@
 
   /* ------------------------------ templates ------------------------------ */
   function lex(str) { var o = {}; str.split(/\s+/).forEach(function (w) { if (w) o[w] = 1; }); return o; }
+  // Each template: exact words + word STEMS (so "biological", "biology" and "biologist" all count)
   var TEMPLATES = [
     { id: "language", label: "Language learning", icon: "🗣️", hue: 200, scenes: ["Warm-up", "New vocabulary", "Grammar in context", "Speaking practice", "Quick recap"],
-      words: lex("grammar vocabulary verb noun adjective adverb tense pronunciation sentence sentences phrase phrases english speaking listening writing reading ielts toefl spelling conversation meaning translate preposition article pronoun idiom accent fluent") },
+      stems: "english grammar vocabul pronunc speaking listening writing reading ielts toefl spelling conversation translat preposition pronoun idiom accent fluen urdu arabic french spanish german tense verb noun adjective adverb sentence phrase language alphabet",
+      words: lex("meaning article") },
     { id: "biology", label: "Biology & medicine", icon: "🧬", hue: 150, scenes: ["Introduction", "Structure", "Process", "Clinical / real-life example", "Recap"],
-      words: lex("cell cells dna rna protein organism anatomy disease enzyme gene genes tissue blood heart bacteria virus photosynthesis evolution species organ muscle nerve immune hormone metabolism chromosome mitosis medical patient diagnosis symptoms") },
+      stems: "biolog cellular respirat mitochond anatom cell dna rna protein organism enzyme gene genet tissue blood heart bacteri virus photosynth evolution species muscle nerve neuro immun hormon metabol chromosom mitosis medic patient diagnos symptom disease health nutrition physiolog ecolog plant animal botany zoology pharma nurs",
+      words: lex("organ organs") },
     { id: "physics", label: "Physics & science", icon: "⚛️", hue: 260, scenes: ["Big idea", "Equations & laws", "Worked example", "Experiment / demo", "Recap"],
-      words: lex("force energy velocity acceleration quantum wave gravity newton electric electron magnetic momentum relativity particle photon mass motion pressure temperature thermodynamics circuit voltage current frequency orbit universe") },
+      stems: "physic quantum energ force velocity acceleration wave gravit newton electr magnet momentum relativ particle photon motion pressure temperature thermo circuit voltage current frequency orbit universe astronom cosmo optic mechanic nuclear science",
+      words: lex("mass") },
     { id: "chemistry", label: "Chemistry", icon: "🧪", hue: 30, scenes: ["Introduction", "Atoms & bonds", "Reactions", "Lab example", "Recap"],
-      words: lex("atom atoms molecule molecules reaction acid base bond bonds element compound periodic electron solution mole oxidation organic chemical catalyst ion ions solvent") },
+      stems: "chemi atom molecul reaction acid bond element compound periodic solution oxidation organic catalyst solvent titration",
+      words: lex("base ion ions mole") },
     { id: "math", label: "Mathematics", icon: "📐", hue: 215, scenes: ["Concept", "Formula", "Worked example", "Practice problem", "Recap"],
-      words: lex("equation derivative integral theorem algebra geometry calculus matrix probability function variable proof triangle angle sum graph slope limit vector statistics formula solve") },
+      stems: "math algebra geometr calculus trigonom equation derivativ integral theorem probabil statistic arithmetic fraction matrix vector function proof triangle angle formula solving",
+      words: lex("sum slope limit variable graph graphs") },
     { id: "history", label: "History", icon: "🏛️", hue: 35, scenes: ["Background", "Key events", "People & causes", "Impact", "Timeline recap"],
-      words: lex("war empire century revolution ancient dynasty treaty civilization king queen independence kingdom battle colonial medieval era history historical president government rebellion monarchy") },
+      stems: "histor empire dynast revolution ancient medieval civiliz colonial independ kingdom battle treaty rebellion monarch archaeolog heritage pakistan movement",
+      words: lex("war century king queen era president government") },
     { id: "computing", label: "Computer science & tech", icon: "💻", hue: 190, scenes: ["Problem", "Concept", "Code walkthrough", "Demo", "Recap"],
-      words: lex("algorithm code coding function variable data programming software network database python javascript computer machine learning neural internet server api compiler loop array class object cloud security binary") },
+      stems: "technolog comput program software algorithm python javascript coding code database cyber machine neural artificial html css java cloud internet web network server api compiler binary linux excel robot ai tech digital app",
+      words: lex("data loop array class object security") },
     { id: "islamic", label: "Islamic studies", icon: "🕌", hue: 140, scenes: ["Introduction", "Evidence & text", "Explanation", "Lessons", "Dua / recap"],
-      words: lex("quran hadith prophet allah salah islam islamic sunnah fiqh seerah dua ramadan sahaba muslim surah ayah iman zakat hajj tafsir") },
+      stems: "quran hadith islam prophet allah salah sunnah fiqh seerah dua ramadan sahaba muslim surah ayah iman zakat hajj tafsir naat nazm khutba",
+      words: lex("") },
     { id: "business", label: "Business & economics", icon: "📈", hue: 45, scenes: ["Context", "Key concept", "Case study", "Strategy", "Takeaways"],
-      words: lex("market economy profit investment finance marketing management business customer revenue company startup price demand supply budget strategy sales brand economic inflation") },
+      stems: "business market econom financ account invest manag entrepreneur startup sales brand profit commerc marketing customer revenue company budget strateg inflation bank",
+      words: lex("price demand supply") },
     { id: "interview", label: "Interview / discussion", icon: "🎙️", hue: 320, scenes: ["Introduction", "Questions", "Discussion", "Key advice", "Closing"],
-      words: lex("interview guest podcast host welcome conversation discuss discussion tell question questions asked answer story experience advice") },
-    { id: "general", label: "General lecture", icon: "🎓", hue: 195, scenes: ["Introduction", "Core concepts", "Examples", "Practice", "Recap"], words: {} }
+      stems: "interview podcast guest debate discussion conversation talk panel qna",
+      words: lex("host welcome advice story experience") },
+    { id: "general", label: "General lecture", icon: "🎓", hue: 195, scenes: ["Introduction", "Core concepts", "Examples", "Practice", "Recap"], stems: "", words: {} }
   ];
+  var GENERAL_ICONS = ["🎓", "📘", "🔭", "🧭", "🎯", "💡", "📚", "🌍"];
   function templateById(id) { return TEMPLATES.filter(function (t) { return t.id === id; })[0] || TEMPLATES[TEMPLATES.length - 1]; }
+  function stemList(t) { return t._stems || (t._stems = String(t.stems || "").split(/\s+/).filter(Boolean)); }
+  function matches(t, w) {
+    if (t.words[w]) return true;
+    var st = stemList(t);
+    for (var i = 0; i < st.length; i++) {
+      var x = st[i];
+      if (x.length <= 4 ? (w === x || w === x + "s" || w === x + "es") : w.indexOf(x) === 0) return true;
+    }
+    return false;
+  }
 
+  /** Picks the template from the title (weighted x4), topic (x3), description and transcript. Unmatched videos get their own colour/icon. */
   function classify(o) {
     o = o || {};
-    var text = [o.title, o.title, o.topic, o.topic, o.description, isPlaceholder(o.transcript) ? "" : o.transcript].join(" ");
-    var ws = words(text), counts = {};
-    ws.forEach(function (w) { counts[w] = (counts[w] || 0) + 1; });
-    var qMarks = (String(o.transcript || "").match(/\?/g) || []).length;
-    var best = null, bestScore = 0;
-    TEMPLATES.forEach(function (t) {
-      if (t.id === "general") return;
-      var sc = 0; Object.keys(counts).forEach(function (w) { if (t.words[w]) sc += Math.min(counts[w], 5); });
-      if (t.id === "interview" && qMarks >= 6) sc += 4;
-      if (sc > bestScore) { bestScore = sc; best = t; }
+    var parts = [[o.title, 4], [o.topic, 3], [o.description, 1], [isPlaceholder(o.transcript) ? "" : o.transcript, 1]];
+    var scores = {}, tokensSeen = 0;
+    parts.forEach(function (pt) {
+      var counts = {};
+      words(String(pt[0] || "").replace(/[_\-.]+/g, " ")).forEach(function (w) { counts[w] = (counts[w] || 0) + 1; tokensSeen++; });
+      Object.keys(counts).forEach(function (w) {
+        TEMPLATES.forEach(function (t) { if (t.id !== "general" && matches(t, w)) scores[t.id] = (scores[t.id] || 0) + Math.min(counts[w], 5) * pt[1]; });
+      });
     });
-    var chosen = bestScore >= 3 ? best : templateById("general");
-    return { id: chosen.id, label: chosen.label, icon: chosen.icon, hue: chosen.hue, scenes: chosen.scenes, confidence: Math.min(1, bestScore / 12) };
+    var qMarks = (String(o.transcript || "").match(/\?/g) || []).length;
+    if (qMarks >= 6) scores.interview = (scores.interview || 0) + 6;
+    var best = null, bestScore = 0;
+    Object.keys(scores).forEach(function (id) { if (scores[id] > bestScore) { bestScore = scores[id]; best = id; } });
+    var chosen = bestScore >= 3 ? templateById(best) : templateById("general");
+    var hue = chosen.hue, icon = chosen.icon;
+    if (chosen.id === "general") { // no clear subject: still give every video its own look
+      var h0 = hash(String(o.title || "") + "|" + String(o.topic || ""));
+      hue = h0 % 360; icon = GENERAL_ICONS[h0 % GENERAL_ICONS.length];
+    }
+    return { id: chosen.id, label: chosen.label, icon: icon, hue: hue, scenes: chosen.scenes, confidence: Math.min(1, bestScore / 16) };
   }
 
   /* ------------------------------ timeline ------------------------------ */

@@ -31,6 +31,7 @@
       await loadScript("/study-engine.js");
       await loadScript("/sanan-layer.js");
       await loadScript("/resources.js");
+      await loadScript("/files.js");
       await loadScript("/muslim-archives.js");
       await loadScript("/study-language.js");
 
