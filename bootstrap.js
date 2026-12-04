@@ -32,6 +32,7 @@
       await loadScript("/sanan-layer.js");
       await loadScript("/resources.js");
       await loadScript("/muslim-archives.js");
+      await loadScript("/study-language.js");
 
       if (window.SANAN && window.SANAN.ready) {
         try { await window.SANAN.ready; }
