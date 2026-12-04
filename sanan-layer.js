@@ -1300,7 +1300,7 @@
     input.addEventListener("change", async function () {
       var file = input.files && input.files[0];
       if (!file) return;
-      if (!/^image\\/(jpeg|png|webp)$/.test(file.type)) return toast("Choose a JPG, PNG, or WebP image.", "error");
+      if (["image/jpeg", "image/png", "image/webp"].indexOf(file.type) < 0) return toast("Choose a JPG, PNG, or WebP image.", "error");
       if (file.size > 3 * 1024 * 1024) return toast("Profile photos must be 3 MB or smaller.", "error");
       var ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
       var path = session.user.id + "/profile." + ext;
