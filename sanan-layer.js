@@ -1263,8 +1263,12 @@
       return;
     }
     var nm = (S.profile && S.profile.full_name) || (session.user.email || "").split("@")[0] || "Me";
+    var avatar = S.profile && S.profile.avatar_url;
+    var avatarNode = avatar
+      ? h("img", { class: "sn-avatar", src: avatar, alt: "Profile photo", style: "width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,.25)" })
+      : h("span", { class: "sn-avatar", text: nm.charAt(0).toUpperCase() });
     var btn = h("button", { class: "sn-btn", type: "button", "aria-haspopup": "true" },
-      h("span", { class: "sn-avatar", text: nm.charAt(0).toUpperCase() }),
+      avatarNode,
       h("span", { class: "sn-hide-sm", text: nm.length > 14 ? nm.slice(0, 13) + "…" : nm }),
       S.isAdmin ? h("span", { class: "sn-badge admin sn-hide-sm", text: "ADMIN" }) : null);
     btn.addEventListener("click", function (e) { e.stopPropagation(); openMenu(btn, nm); });
@@ -1278,6 +1282,7 @@
       h("div", { style: "font-weight:800;font-size:13px", text: nm }),
       h("div", { style: "font-size:11px;color:#94a3b8;margin:2px 0 6px;word-break:break-all", text: session.user.email }),
       h("span", { class: "sn-badge " + (S.isAdmin ? "admin" : "member"), text: S.isAdmin ? "ADMINISTRATOR" : "MEMBER" }),
+      h("button", { class: "sn-btn sn-ghost", type: "button", text: "📷 " + (S.profile && S.profile.avatar_url ? "Change profile photo" : "Add profile photo"), onclick: function () { closeMenu(); chooseProfilePhoto(); } }),
       S.isAdmin ? h("button", { class: "sn-btn sn-green", type: "button", text: "⚙ Admin panel", onclick: function () { closeMenu(); openAdmin("lectures"); } }) : null,
       S.isAdmin ? h("button", { class: "sn-btn sn-ghost", type: "button", text: "👥 Member checking", onclick: function () { closeMenu(); openAdmin("members"); } }) : null,
       h("button", { class: "sn-btn sn-ghost", type: "button", text: "Sign out", onclick: async function () {
@@ -1288,6 +1293,40 @@
     setTimeout(function () { document.addEventListener("click", closeMenu, { once: true }); }, 0);
   }
   function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+
+  function chooseProfilePhoto() {
+    if (!session || !sb) return;
+    var input = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", style: "display:none" });
+    input.addEventListener("change", async function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      if (!/^image\\/(jpeg|png|webp)$/.test(file.type)) return toast("Choose a JPG, PNG, or WebP image.", "error");
+      if (file.size > 3 * 1024 * 1024) return toast("Profile photos must be 3 MB or smaller.", "error");
+      var ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      var path = session.user.id + "/profile." + ext;
+      toast("Uploading profile photo…");
+      try {
+        var uploaded = await sb.storage.from("profile-avatars").upload(path, file, {
+          upsert: true, contentType: file.type, cacheControl: "3600"
+        });
+        if (uploaded.error) throw uploaded.error;
+        var publicUrl = sb.storage.from("profile-avatars").getPublicUrl(path).data.publicUrl;
+        publicUrl += (publicUrl.indexOf("?") >= 0 ? "&" : "?") + "v=" + Date.now();
+        var saved = await sb.from("sanan_profiles").update({ avatar_url: publicUrl }).eq("id", session.user.id);
+        if (saved.error) throw saved.error;
+        S.profile = Object.assign({}, S.profile || {}, { avatar_url: publicUrl });
+        toast("Profile photo updated ✓");
+        renderSlot();
+      } catch (error) {
+        console.error("[SANAN] profile photo upload failed", error);
+        toast(niceError(error) || "Could not upload profile photo. Please try again.", "error");
+      } finally {
+        input.remove();
+      }
+    });
+    document.body.appendChild(input);
+    input.click();
+  }
 
   /* ---- admin panel ---- */
   function openAdmin(initialTab) {
