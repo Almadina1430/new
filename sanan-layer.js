@@ -370,7 +370,10 @@
     S.sb = sb;
     sb.auth.onAuthStateChange(function (event) {
       if (event === "PASSWORD_RECOVERY") whenBody(openReset);
-      if (event === "SIGNED_OUT" && session) location.reload();
+      if (event === "SIGNED_OUT" && session) {
+        try { sessionStorage.removeItem("sanan_welcome_shown"); sessionStorage.removeItem("sanan_talking_welcome_shown"); } catch (e) {}
+        location.reload();
+      }
     });
     var g = await sb.auth.getSession();
     session = g.data && g.data.session;
@@ -990,7 +993,7 @@
     panel.appendChild(copy);
     document.body.appendChild(panel);
     document.addEventListener("keydown", onKey);
-    setTimeout(speak, 120);
+    speak();
   }
 
   function showWelcome(name, first, admin) {
@@ -998,7 +1001,7 @@
     var greet = (CFG.WELCOME_GREETING || "Welcome") + (first ? "" : " back");
     var ov = h("div", { class: "sn-welcome", id: "sn-welcome", role: "dialog", "aria-modal": "true", "aria-label": greet + ", " + name });
     var auto = null;
-    function close() { ov.classList.add("out"); setTimeout(function () { ov.remove(); setTimeout(showTalkingWelcome, 160); }, 380); document.removeEventListener("keydown", onKey); clearTimeout(auto); }
+    function close() { ov.classList.add("out"); showTalkingWelcome(); setTimeout(function () { ov.remove(); }, 380); document.removeEventListener("keydown", onKey); clearTimeout(auto); }
     function onKey(e) { if (e.key === "Escape") close(); }
     document.addEventListener("keydown", onKey);
     if (!first) auto = setTimeout(close, 9000);
