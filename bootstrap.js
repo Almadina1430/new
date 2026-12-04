@@ -21,6 +21,7 @@
 
   async function start() {
     try {
+      try { await loadScript("/polish.js"); } catch (polishError) { console.warn("[SANAN] Visual finishing skipped.", polishError); }
       try {
         await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js");
       } catch (primaryError) {
