@@ -40,6 +40,8 @@ assert.ok(studyLanguage.includes("translateCards"));
 assert.ok(studyLanguage.includes("translateQuiz"));
 new Function(studyLanguage);
 assert.ok(app.includes("setTranslatedCards"));
+assert.ok(app.includes('flex flex-col items-stretch gap-4'));
+assert.ok(app.includes('flex items-center gap-2.5 flex-wrap w-full min-w-0'));
 assert.ok(app.includes("setTranslatedQuiz"));
 assert.ok(app.includes("translateTexts([answer]"));
 assert.ok(app.includes("studyConcepts.map"));
