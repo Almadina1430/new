@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101329">
+<title>Sanan AI Video Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151c32;--panel2:#1b2540;--line:#2b3858;--text:#f4f7ff;--muted:#aebbd4;--accent:#7c9cff;--accent2:#38d9bd;--warn:#ffd27a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 5% -10%,#283b75 0,transparent 65%),radial-gradient(700px 450px at 100% 0,#214b58 0,transparent 60%),var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+a{color:#a9c4ff}button,select,textarea,input{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:11px 15px;background:linear-gradient(135deg,var(--accent),#8b6cff);color:white;font-weight:750}button.secondary{background:#263451;border:1px solid #425477}button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}button:focus-visible,a:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+header{max-width:1240px;margin:auto;padding:34px 22px 18px}.brand{display:inline-flex;align-items:center;gap:10px;font-weight:850;letter-spacing:.2px}.mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#7c9cff,#41e0c1);display:grid;place-items:center;color:#091226;font-weight:1000;font-size:20px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.06;margin:22px 0 12px;letter-spacing:-1.5px}.sub{color:var(--muted);max-width:780px;font-size:16px}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.chip{padding:6px 10px;border:1px solid var(--line);border-radius:99px;color:#d2dcf0;background:#101a30;font-size:12px;font-weight:700}
+main{max-width:1240px;margin:auto;padding:8px 22px 60px}.notice{border:1px solid #75603b;background:#322817;color:#ffe4af;padding:14px 16px;border-radius:14px;margin:8px 0 22px}.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}.card{background:linear-gradient(180deg,rgba(25,34,58,.97),rgba(18,26,45,.97));border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 45px #0002}.card h2{font-size:20px;margin:0 0 10px}.muted{color:var(--muted)}label{display:block;font-weight:750;margin:12px 0 6px}textarea,select,input{width:100%;background:#0c1428;border:1px solid #354565;color:var(--text);border-radius:11px;padding:12px}textarea{min-height:140px;resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.small{font-size:12px;color:var(--muted)}.tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.tool{background:#101a30;border:1px solid var(--line);border-radius:14px;padding:14px}.tool h3{font-size:15px;margin:0 0 5px}.tool p{font-size:13px;color:var(--muted);margin:0 0 11px}.tool .actions{margin-top:8px}.tool button{font-size:13px;padding:9px 11px}.section-title{display:flex;justify-content:space-between;gap:14px;align-items:end;margin:28px 0 12px}.section-title h2{font-size:23px;margin:0}.engine-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.engine-tabs button{background:#1d2a46;border:1px solid #3c4c70}.engine-tabs button.active{background:linear-gradient(135deg,var(--accent),#8b6cff);border-color:transparent}.engine-frame{width:100%;height:720px;border:1px solid var(--line);border-radius:14px;background:#0d1528}.frame-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.frame-head h2{margin:0}.segments{display:grid;gap:10px;margin-top:14px}.segment{background:#0e172b;border:1px solid var(--line);border-radius:12px;padding:13px}.segment-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.segment p{white-space:pre-wrap;color:#d7e0f1}.segment button{padding:7px 10px;font-size:12px}.tag{display:inline-block;background:#203452;border-radius:7px;padding:3px 7px;font-size:11px;color:#b8d1ff}
+footer{max-width:1240px;margin:0 auto;padding:0 22px 36px;color:var(--muted);font-size:12px}footer a{margin-right:12px}.hidden{display:none!important}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.engine-frame{height:620px}.tool-grid{grid-template-columns:1fr}}@media(max-width:540px){header{padding-top:24px}.row{grid-template-columns:1fr}.engine-frame{height:560px}.card{padding:15px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark">S</span><span>SANAN AI VIDEO STUDIO</span></div>
+  <h1>One studio. Multiple free video engines.</h1>
+  <p class="sub">Choose a video model, write your prompt, and work with free browser-based generators. Build a longer story from connected clips, then use the available upscaler for larger output.</p>
+  <div class="chips"><span class="chip">No API key in this page</span><span class="chip">Browser-based tools</span><span class="chip">Text and image to video</span><span class="chip">Long-video scene planner</span></div>
+</header>
+<main>
+  <div class="notice"><strong>Honest free-use note:</strong> this studio brings free tools together, but it cannot remove their individual limits. Hugging Face ZeroGPU currently gives free accounts a shared daily GPU allowance. Other services use their own daily credits or model restrictions. There is no verified way to provide unlimited cloud GPU video generation at zero cost. Do not enter payment details to use a free option.</div>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Prompt workspace</h2>
+      <p class="muted">Write one clear description. Copy it into the engine you select below.</p>
+      <label for="prompt">What video should the AI create?</label>
+      <textarea id="prompt" placeholder="Example: A cinematic aerial shot over the Swat Valley at sunrise, mist moving through the mountains, realistic details, smooth camera movement..."></textarea>
+      <div class="row">
+        <div><label for="ratio">Aspect ratio</label><select id="ratio"><option>16:9 landscape</option><option>9:16 vertical</option><option>1:1 square</option></select></div>
+        <div><label for="look">Visual style</label><select id="look"><option>Cinematic realistic</option><option>Documentary</option><option>3D animation</option><option>Anime</option><option>Educational explainer</option><option>Islamic historical documentary</option></select></div>
+      </div>
+      <div class="actions">
+        <button id="copyPrompt">Copy prompt</button>
+        <button class="secondary" id="savePrompt">Save prompt on this device</button>
+        <button class="ghost" id="clearPrompt">Clear</button>
+      </div>
+      <p id="promptStatus" class="small" aria-live="polite">Prompts stay in this browser unless you copy or submit them to another provider.</p>
+    </div>
+    <div class="card">
+      <h2>Free online video services</h2>
+      <p class="muted">These are separate services. Sign in to each provider with its own free account when needed.</p>
+      <div class="tool-grid">
+        <article class="tool"><h3>Google Flow</h3><p>Veo video tools. Google lists 50 free Flow credits per day. Basic free video access can be restricted at peak times.</p><div class="actions"><button onclick="openTool('https://labs.google/fx/tools/flow')">Open Flow</button></div></article>
+        <article class="tool"><h3>Dreamina</h3><p>Text and image-to-video. Its help page lists 120 daily credits for free users. Clip count depends on settings.</p><div class="actions"><button onclick="openTool('https://dreamina.capcut.com/')">Open Dreamina</button></div></article>
+        <article class="tool"><h3>Krea Video</h3><p>Free plan lists 100 daily units. Free video models are available, with personal-use terms.</p><div class="actions"><button onclick="openTool('https://www.krea.ai/features/ai-video-generator')">Open Krea</button></div></article>
+        <article class="tool"><h3>PixVerse</h3><p>Its help centre lists up to 60 daily credits for members. Daily credits expire at the end of the day.</p><div class="actions"><button onclick="openTool('https://pixverse.ai/')">Open PixVerse</button></div></article>
+      </div>
+      <p class="small">Free allowances and supported models can change. Check the provider's own screen before generating.</p>
+    </div>
+  </section>
+
+  <div class="section-title"><div><h2>Open-source video engines</h2><p class="muted">These public Hugging Face demos run on shared cloud GPUs. Select an engine to try it in this page.</p></div><span class="tag">Shared free GPU queue</span></div>
+  <div class="card">
+    <div class="frame-head"><h2 id="engineTitle">LTX-2.5</h2><a id="openEngine" href="https://huggingface.co/spaces/Lightricks/LTX-2.5" target="_blank" rel="noopener"><button class="secondary">Open full tool ↗</button></a></div>
+    <div class="engine-tabs" role="tablist" aria-label="Video engines">
+      <button class="active" data-engine="ltx25" role="tab" aria-selected="true">LTX-2.5</button>
+      <button data-engine="ltx23" role="tab" aria-selected="false">LTX-2.3</button>
+      <button data-engine="wan" role="tab" aria-selected="false">Wan 2.2</button>
+      <button data-engine="hunyuan" role="tab" aria-selected="false">Hunyuan 1.5</button>
+      <button data-engine="cog" role="tab" aria-selected="false">CogVideoX 5B</button>
+      <button data-engine="upscale" role="tab" aria-selected="false">Video Upscaler</button>
+    </div>
+    <iframe class="engine-frame" id="engineFrame" title="Selected AI video generation engine" src="https://lightricks-ltx-2-5.hf.space" loading="lazy" allow="clipboard-read; clipboard-write; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <p class="small">If the embedded tool does not load, choose “Open full tool”. The generator is hosted by its original publisher, not by this website. Its queue, availability, login, and GPU limits remain under that publisher's control.</p>
+  </div>
+
+  <div class="section-title"><div><h2>Long-video scene planner</h2><p class="muted">Most free generators return short clips. Break a longer story into segments and keep the same character and visual style across them.</p></div></div>
+  <section class="card">
+    <label for="story">Paste your full story or script</label>
+    <textarea id="story" placeholder="Write the story here. Separate scenes into paragraphs for more accurate scene splitting."></textarea>
+    <div class="row">
+      <div><label for="sceneCount">Number of video segments</label><select id="sceneCount"><option value="3">3 segments</option><option value="4" selected>4 segments</option><option value="5">5 segments</option><option value="6">6 segments</option><option value="8">8 segments</option><option value="10">10 segments</option></select></div>
+      <div><label for="clipLength">Target length per segment</label><select id="clipLength"><option>5 seconds</option><option selected>8 seconds</option><option>10 seconds</option></select></div>
+    </div>
+    <div class="actions"><button id="makeScenes">Build scene prompts</button><button class="secondary" id="copyAllScenes">Copy all scene prompts</button></div>
+    <div id="segments" class="segments" aria-live="polite"></div>
+    <p class="small">For scene 2 onward, use the final frame of the previous clip as the next clip's reference image when the selected generator supports it. This improves continuity but cannot guarantee an identical character.</p>
+  </section>
+
+  <div class="section-title"><div><h2>4× video upscaling</h2><p class="muted">Try the Lightricks spatial upscaler after generating a clip.</p></div></div>
+  <div class="card">
+    <p>The free LTX 2.3 spatial-upscaler demo can enlarge video by 4×. The final pixel dimensions depend on your source video. Upscaling adds pixels but does not guarantee the detail of native 4K footage.</p>
+    <div class="actions"><button onclick="selectEngine('upscale')">Open upscaler in studio</button><button class="secondary" onclick="openTool('https://huggingface.co/spaces/Lightricks/ltx-2-3-spatial-upscaler')">Open upscaler separately ↗</button></div>
+  </div>
+</main>
+<footer>
+  <p>Useful GitHub directory: <a href="https://github.com/lumefield/free-video-generators" target="_blank" rel="noopener">Free AI Video Generators</a>. Its companion LumeField project is a scene planner and launcher, not a cloud video-rendering server.</p>
+  <p>Open model code: <a href="https://github.com/Lightricks/LTX-2" target="_blank" rel="noopener">LTX-2</a><a href="https://github.com/Wan-Video/Wan2.2" target="_blank" rel="noopener">Wan 2.2</a><a href="https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5" target="_blank" rel="noopener">HunyuanVideo 1.5</a>.</p>
+  <p>Provider limits checked on 6 December 2026. This is an independent tool launcher. It does not bypass accounts, queues, provider quotas, or their terms.</p>
+</footer>
+<script>
+const engines={
+  ltx25:{title:"LTX-2.5",url:"https://lightricks-ltx-2-5.hf.space",page:"https://huggingface.co/spaces/Lightricks/LTX-2.5"},
+  ltx23:{title:"LTX-2.3 Distilled",url:"https://lightricks-ltx-2-3.hf.space",page:"https://huggingface.co/spaces/Lightricks/LTX-2-3"},
+  wan:{title:"Wan 2.2 I2V Lightning",url:"https://saravutw-wan2-2-i2v-lightning-4-8step-custom.hf.space",page:"https://huggingface.co/spaces/Saravutw/WAN2.2_I2V_LIGHTNING_4-8step_custom"},
+  hunyuan:{title:"HunyuanVideo 1.5",url:"https://multimodalart-hunyuan-video-1-5.hf.space",page:"https://huggingface.co/spaces/multimodalart/Hunyuan-Video-1-5"},
+  cog:{title:"CogVideoX 5B",url:"https://zai-org-cogvideox-5b-space.hf.space",page:"https://huggingface.co/spaces/zai-org/CogVideoX-5B-Space"},
+  upscale:{title:"LTX-2.3 Pixel Spatial Upscaler",url:"https://lightricks-ltx-2-3-spatial-upscaler.hf.space",page:"https://huggingface.co/spaces/Lightricks/ltx-2-3-spatial-upscaler"}
+};
+function openTool(url){window.open(url,"_blank","noopener")}
+function selectEngine(key){
+  const e=engines[key]; if(!e)return;
+  document.getElementById("engineTitle").textContent=e.title;
+  document.getElementById("engineFrame").src=e.url;
+  document.getElementById("openEngine").href=e.page;
+  document.querySelectorAll(".engine-tabs button").forEach(b=>{
+    const on=b.dataset.engine===key;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on));
+  });
+  document.getElementById("engineFrame").scrollIntoView({behavior:"smooth",block:"center"});
+}
+document.querySelectorAll(".engine-tabs button").forEach(b=>b.addEventListener("click",()=>selectEngine(b.dataset.engine)));
+document.getElementById("copyPrompt").addEventListener("click",async()=>{
+  const p=document.getElementById("prompt").value.trim();if(!p){status("Write a prompt first.");return}
+  const full=p+"\nVisual style: "+document.getElementById("look").value+". Aspect ratio: "+document.getElementById("ratio").value+".";
+  try{await navigator.clipboard.writeText(full);status("Prompt copied. Paste it into the selected generator.");}catch(e){status("Clipboard access was blocked. Select and copy the prompt manually.");}
+});
+document.getElementById("savePrompt").addEventListener("click",()=>{localStorage.setItem("sanan-video-prompt",document.getElementById("prompt").value);status("Prompt saved in this browser.");});
+document.getElementById("clearPrompt").addEventListener("click",()=>{document.getElementById("prompt").value="";status("Prompt cleared.");});
+function status(s){document.getElementById("promptStatus").textContent=s}
+const saved=localStorage.getItem("sanan-video-prompt");if(saved)document.getElementById("prompt").value=saved;
+function splitStory(s,n){
+  let parts=s.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+  if(parts.length===1)parts=s.split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean);
+  if(parts.length===0)return [];
+  const groups=Array.from({length:Math.min(n,parts.length)},()=>[]);
+  parts.forEach((p,i)=>groups[Math.min(groups.length-1,Math.floor(i*groups.length/parts.length))].push(p));
+  return groups.map(g=>g.join(" "));
+}
+let latestScenes=[];
+document.getElementById("makeScenes").addEventListener("click",()=>{
+  const story=document.getElementById("story").value.trim();if(!story){alert("Paste your story first.");return}
+  const count=Number(document.getElementById("sceneCount").value),length=document.getElementById("clipLength").value,ratio=document.getElementById("ratio").value,style=document.getElementById("look").value;
+  const chunks=splitStory(story,count);latestScenes=chunks.map((scene,i)=>{
+    const continuity=i===0?"Establish the main character, clothing, location, lighting and visual identity.":"Continue directly from the previous segment. Preserve the exact same character identity, face, clothing, location, lighting, color grade and visual style. Use the previous clip's final frame as the reference image when supported.";
+    return "SCENE "+(i+1)+" OF "+chunks.length+" | "+length+" | "+ratio+"\n"+continuity+"\nVisual style: "+style+".\nAction for this segment: "+scene+"\nUse smooth believable motion, clear subject action, controlled camera movement and a stable ending frame suitable for the next segment. Do not add captions, logos or random text unless explicitly requested.";
+  });
+  const box=document.getElementById("segments");box.innerHTML="";
+  latestScenes.forEach((p,i)=>{
+    const el=document.createElement("article");el.className="segment";
+    const top=document.createElement("div");top.className="segment-top";
+    const title=document.createElement("strong");title.textContent="Scene "+(i+1);
+    const btn=document.createElement("button");btn.className="secondary";btn.textContent="Copy scene prompt";btn.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(p);btn.textContent="Copied";setTimeout(()=>btn.textContent="Copy scene prompt",1400)}catch(e){alert("Select and copy the scene text manually.")}});
+    const para=document.createElement("p");para.textContent=p;
+    top.append(title,btn);el.append(top,para);box.append(el);
+  });
+});
+document.getElementById("copyAllScenes").addEventListener("click",async()=>{
+  if(!latestScenes.length){alert("Build the scene prompts first.");return}
+  try{await navigator.clipboard.writeText(latestScenes.join("\n\n--- NEXT SCENE ---\n\n"));alert("All scene prompts copied.");}catch(e){alert("Clipboard access was blocked. Copy each scene separately.");}
+});
+</script>
+</body>
+</html>
