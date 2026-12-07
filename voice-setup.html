@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07090e">
+  <title>Founder Voice Setup | SANAN EDU HUB</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#07090e;color:#e2e8f0}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 10%,#08334466,transparent 45%),radial-gradient(ellipse at 90% 85%,#312e8160,transparent 42%),#07090e;padding:28px 16px}
+    .shell{max-width:760px;margin:0 auto}
+    .brand{display:flex;align-items:center;gap:12px;margin:12px 0 26px}
+    .logo{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,#06b6d4,#2563eb);font-weight:800;color:#04121e;box-shadow:0 8px 30px #06b6d433}
+    .brand b{display:block;font-size:14px;letter-spacing:.13em}
+    .brand small{color:#94a3b8;font-size:11px}
+    .card{border:1px solid #164e63;background:#0b1220ed;border-radius:24px;padding:clamp(20px,5vw,38px);box-shadow:0 24px 80px #0008}
+    .eyebrow{font-size:11px;letter-spacing:.18em;font-weight:800;color:#67e8f9}
+    h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:12px 0}
+    .lead{color:#a8b5c7;line-height:1.7;font-size:14px;max-width:620px}
+    .steps{display:grid;gap:12px;margin:24px 0}
+    .step{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid #26364a;background:#0d1828;border-radius:14px}
+    .num{flex:none;width:26px;height:26px;border-radius:9px;background:#083344;color:#67e8f9;display:grid;place-items:center;font-size:12px;font-weight:800}
+    .step b{font-size:13px}.step p{margin:4px 0 0;color:#94a3b8;font-size:12px;line-height:1.55}
+    label{display:block;font-size:12px;font-weight:700;margin:18px 0 8px;color:#cbd5e1}
+    input[type=file]{width:100%;padding:14px;border:1px dashed #256b7d;border-radius:14px;background:#07111e;color:#cbd5e1}
+    audio{display:block;width:100%;margin-top:12px}
+    button,.linkbtn{border:0;border-radius:12px;padding:13px 17px;font:700 13px Inter,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+    button.primary{background:linear-gradient(100deg,#06b6d4,#2563eb);color:#04121e}
+    button.secondary,.linkbtn{background:#142235;color:#cbd5e1;border:1px solid #30465d}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+    .status{margin-top:18px;padding:13px 15px;border-radius:12px;background:#101c2e;border:1px solid #334155;color:#cbd5e1;font-size:12px;line-height:1.6;white-space:pre-wrap}
+    .status.ok{border-color:#047857;background:#052e24;color:#a7f3d0}
+    .status.err{border-color:#9f1239;background:#3a0a1b;color:#fecdd3}
+    .muted{color:#64748b;font-size:11px;line-height:1.6;margin-top:16px}
+    a{color:#67e8f9}
+    .hide{display:none!important}
+    @media(max-width:520px){.actions button,.actions a{width:100%}}
+  </style>
+  <script src="/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <div class="brand"><div class="logo">SN</div><div><b>SANAN EDU HUB</b><small>FOUNDER VOICE CONFIGURATION</small></div></div>
+    <section class="card">
+      <div class="eyebrow">PERSONAL VOICE</div>
+      <h1>Make the website speak in your voice.</h1>
+      <p class="lead">This setup uses the voice sample you already supplied. The website keeps its existing words and responses. It changes the speech output to a private clone of your voice.</p>
+      <div class="steps">
+        <div class="step"><span class="num">1</span><div><b>Sign in as the website administrator</b><p>Use your normal SANAN EDU HUB account. Only the administrator can change the founder voice.</p></div></div>
+        <div class="step"><span class="num">2</span><div><b>Upload your supplied MP3 sample</b><p>The recording is stored in the existing private SANAN EDU HUB media bucket, not in the public GitHub repository.</p></div></div>
+        <div class="step"><span class="num">3</span><div><b>Create and test your voice</b><p>The private voice model will be used for the login welcome and the website's existing read-aloud controls.</p></div></div>
+      </div>
+
+      <div id="loginBox" class="status">Checking your SANAN EDU HUB session…</div>
+      <div id="adminBox" class="hide">
+        <label for="sample">Your voice sample, MP3</label>
+        <input id="sample" type="file" accept="audio/mpeg,audio/mp3,audio/*">
+        <audio id="preview" controls class="hide"></audio>
+        <div class="actions">
+          <button id="clone" class="primary" disabled>Use my voice on the website</button>
+          <button id="check" class="secondary">Check voice status</button>
+          <button id="test" class="secondary" disabled>Test welcome voice</button>
+          <a class="linkbtn" href="/">Back to SANAN EDU HUB</a>
+        </div>
+      </div>
+      <div id="status" class="status" aria-live="polite">Waiting for account verification.</div>
+      <p class="muted">The Fish Audio key is used only by the server. Never paste it into this page or into website code. The voice model is created with private visibility. Free TTS uses Fish Audio's fair-use free model.</p>
+    </section>
+  </main>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const config = window.SANAN_CONFIG || {};
+  let client = null;
+  let session = null;
+  let selectedFile = null;
+  let previewUrl = null;
+  let ready = false;
+
+  function show(message, kind){
+    const el = $("status");
+    el.textContent = message;
+    el.className = "status" + (kind ? " " + kind : "");
+  }
+  function headers(){
+    return {
+      "Content-Type":"application/json",
+      "Authorization":"Bearer " + session.access_token,
+      "apikey": config.SUPABASE_KEY,
+      "x-supabase-key": config.SUPABASE_KEY
+    };
+  }
+  async function api(action, payload){
+    const response = await fetch("/api/voice?action=" + encodeURIComponent(action), {
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify({action, ...(payload||{})})
+    });
+    if(action === "speak" && response.ok) return response.blob();
+    let result = {};
+    try { result = await response.json(); } catch (_) {}
+    if(!response.ok) throw new Error(result.error || "Voice request failed (" + response.status + ").");
+    return result;
+  }
+  function setReady(value){
+    ready = !!value;
+    $("test").disabled = !ready;
+  }
+  async function checkStatus(){
+    const result = await api("status");
+    setReady(result.ready);
+    if(result.ready) show("Your private voice clone is ready. The website can now speak using your voice.", "ok");
+    else if(result.state === "training" || result.state === "created") show("Your voice clone is still being prepared. Check again in a moment.");
+    else show("No voice clone has been created yet. Upload your supplied MP3 and select “Use my voice on the website”.");
+    return result;
+  }
+  async function initialize(){
+    if(!window.supabase || !config.SUPABASE_URL || !config.SUPABASE_KEY){
+      $("loginBox").textContent = "Supabase could not load. Return to the website, refresh it, and open Voice Setup again.";
+      show("Website authentication is unavailable.", "err");
+      return;
+    }
+    client = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_KEY);
+    const {data, error} = await client.auth.getSession();
+    if(error || !data.session){
+      $("loginBox").innerHTML = 'Sign in to SANAN EDU HUB first, then open <a href="/voice-setup.html">Voice Setup</a> again. <a href="/">Open the website</a>.';
+      show("No active website session was found.", "err");
+      return;
+    }
+    session = data.session;
+    const {data:profile, error:profileError} = await client.from("sanan_profiles")
+      .select("role,blocked").eq("id", session.user.id).maybeSingle();
+    if(profileError || !profile || profile.blocked || profile.role !== "admin"){
+      $("loginBox").textContent = "This account does not have administrator access.";
+      show("Only the website administrator can configure the founder voice.", "err");
+      return;
+    }
+    $("loginBox").textContent = "Administrator verified. You are signed in as " + (session.user.email || "the website administrator") + ".";
+    $("loginBox").className = "status ok";
+    $("adminBox").classList.remove("hide");
+    await checkStatus().catch(error => show(error.message, "err"));
+  }
+
+  $("sample").addEventListener("change", function(){
+    selectedFile = this.files && this.files[0] || null;
+    $("clone").disabled = !selectedFile;
+    if(previewUrl) URL.revokeObjectURL(previewUrl);
+    if(selectedFile){
+      previewUrl = URL.createObjectURL(selectedFile);
+      $("preview").src = previewUrl;
+      $("preview").classList.remove("hide");
+      show("Selected " + selectedFile.name + " (" + Math.round(selectedFile.size/1024) + " KB). Play it below to check the recording.");
+    }else{
+      $("preview").classList.add("hide");
+    }
+  });
+
+  $("clone").addEventListener("click", async function(){
+    if(!selectedFile || !session) return;
+    if(selectedFile.size > 5*1024*1024){
+      show("Please use the supplied MP3 sample. The selected file is larger than 5 MB.", "err");
+      return;
+    }
+    $("clone").disabled = true;
+    $("check").disabled = true;
+    show("Uploading your voice sample to private storage…");
+    try{
+      const path = "sanan-voice/reference.mp3";
+      const {error:uploadError} = await client.storage.from("sanan-media").upload(path, selectedFile, {
+        contentType:"audio/mpeg",
+        upsert:true,
+        cacheControl:"0"
+      });
+      if(uploadError) throw new Error(uploadError.message);
+      show("Sample uploaded privately. Creating your voice model…");
+      const result = await api("clone");
+      if(result.ready){
+        setReady(true);
+        show("Your voice clone is ready. The login welcome and read-aloud buttons can now use your voice.", "ok");
+      }else{
+        show("Your voice model is being prepared. This page will check its status automatically.");
+        for(let i=0;i<18;i++){
+          await new Promise(resolve=>setTimeout(resolve,2500));
+          const current = await checkStatus();
+          if(current.ready) break;
+          if(current.state === "failed") throw new Error("Voice model training failed. Please try the supplied sample again.");
+        }
+      }
+    }catch(error){
+      show(error.message || "Voice setup failed.", "err");
+    }finally{
+      $("clone").disabled = !selectedFile;
+      $("check").disabled = false;
+    }
+  });
+
+  $("check").addEventListener("click", async function(){
+    $("check").disabled = true;
+    try{ await checkStatus(); }
+    catch(error){ show(error.message, "err"); }
+    finally{$("check").disabled=false;}
+  });
+
+  $("test").addEventListener("click", async function(){
+    $("test").disabled = true;
+    show("Generating your welcome message in your voice…");
+    try{
+      const blob = await api("speak", {text:"Assalamu Alaikum! Welcome to SANAN EDU HUB. I'm Sanan. You'll learn something new every time. Explore our lectures, learning resources, flashcards and quizzes. Let's get started!"});
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.onended = ()=>URL.revokeObjectURL(url);
+      audio.onerror = ()=>{URL.revokeObjectURL(url);show("The generated audio could not be played.", "err");};
+      await audio.play();
+      show("Playing your voice clone. The same welcome words are being used.", "ok");
+    }catch(error){
+      show(error.message, "err");
+    }finally{$("test").disabled = !ready;}
+  });
+
+  initialize().catch(error=>show(error.message || "Could not check your account.", "err"));
+})();
+</script>
+</body>
+</html>
