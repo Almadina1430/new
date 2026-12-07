@@ -83,7 +83,7 @@ async function storageRequest(auth, path, options) {
 async function readVoiceConfig(auth) {
   const response = await storageRequest(
     auth,
-    "authenticated/" + BUCKET + "/" + CONFIG_PATH,
+    BUCKET + "/" + CONFIG_PATH,
     { method: "GET" }
   );
   if (response.status === 404) return null;
@@ -151,7 +151,7 @@ async function cloneVoice(auth) {
 
   const sampleResponse = await storageRequest(
     auth,
-    "authenticated/" + BUCKET + "/" + SAMPLE_PATH,
+    BUCKET + "/" + SAMPLE_PATH,
     { method: "GET" }
   );
   if (!sampleResponse.ok) {
