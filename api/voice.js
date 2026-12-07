@@ -86,6 +86,7 @@ async function readVoiceConfig(auth) {
   if (response.status === 404) return null;
   if (!response.ok) {
     const detail = await response.text();
+    if (response.status === 400 && /not found|object not found|no such object/i.test(detail)) return null;
     throw Object.assign(new Error(cleanError(detail, "Could not read the private voice configuration.")), { status: 502 });
   }
   return response.json();
@@ -193,10 +194,8 @@ async function getStatus(auth) {
   if (!current || !current.modelId) return { ready: false, state: "not_configured" };
 
   const latest = await fishModelStatus(current.modelId);
-  current.state = latest.state || current.state;
-  current.updatedAt = new Date().toISOString();
-  await saveVoiceConfig(auth, current);
-  return { ready: current.state === "trained", state: current.state };
+  const state = latest.state || current.state;
+  return { ready: state === "trained", state };
 }
 
 async function speakWithVoice(auth, text) {
@@ -217,7 +216,6 @@ async function speakWithVoice(auth, text) {
   if (voice.state !== "trained") {
     const latest = await fishModelStatus(voice.modelId);
     voice.state = latest.state || voice.state;
-    await saveVoiceConfig(auth, voice);
     if (voice.state !== "trained") {
       throw Object.assign(new Error("The founder voice is still being prepared. Try again shortly."), { status: 409 });
     }
