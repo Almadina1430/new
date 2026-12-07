@@ -1037,6 +1037,10 @@
         }).catch(function (error) {
           if (!panel.isConnected) return;
           if (/playback stopped/i.test(error && error.message || "")) return;
+          if (/blocked by the browser/i.test(error && error.message || "")) {
+            state.textContent = "Tap Replay voice to hear Sanan's voice";
+            return;
+          }
           speakWithDeviceVoice();
         });
         return;
