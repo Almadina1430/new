@@ -70,7 +70,7 @@
         </div>
       </div>
       <div id="status" class="status" aria-live="polite">Waiting for account verification.</div>
-      <p class="muted">The Fish Audio key is used only by the server. Never paste it into this page or into website code. The voice model is created with private visibility. Free TTS uses Fish Audio's fair-use free model.</p>
+      <p class="muted">The Fish Audio key is used only by the server. Never paste it into this page or into website code. Add it as FISH_API_KEY in Vercel Environment Variables, then redeploy. Create the key at <a href="https://fish.audio/app/api-keys" target="_blank" rel="noopener">Fish Audio API Keys</a>. The voice model is private. Free TTS uses Fish Audio's fair-use free model.</p>
     </section>
   </main>
 
@@ -95,7 +95,8 @@
       "Content-Type":"application/json",
       "Authorization":"Bearer " + session.access_token,
       "apikey": config.SUPABASE_KEY,
-      "x-supabase-key": config.SUPABASE_KEY
+      "x-supabase-key": config.SUPABASE_KEY,
+      "x-supabase-url": config.SUPABASE_URL
     };
   }
   async function api(action, payload){
