@@ -80,7 +80,8 @@
         "Content-Type": "application/json",
         "Authorization": "Bearer " + session.access_token,
         "apikey": CFG.SUPABASE_KEY || "",
-        "x-supabase-key": CFG.SUPABASE_KEY || ""
+        "x-supabase-key": CFG.SUPABASE_KEY || "",
+        "x-supabase-url": CFG.SUPABASE_URL || ""
       },
       body: JSON.stringify({ action: "speak", text: String(text || "") })
     });
