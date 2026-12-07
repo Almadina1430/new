@@ -111,6 +111,26 @@ async function saveVoiceConfig(auth, value) {
   }
 }
 
+async function deleteVoiceSample(auth) {
+  try {
+    const response = await storageRequest(
+      auth,
+      BUCKET,
+      {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prefixes: [SAMPLE_PATH] })
+      }
+    );
+    if (!response.ok) {
+      const detail = await response.text();
+      console.warn("[SANAN voice] Could not remove the temporary sample:", cleanError(detail, "storage delete failed"));
+    }
+  } catch (error) {
+    console.warn("[SANAN voice] Could not remove the temporary sample:", error && error.message ? error.message : error);
+  }
+}
+
 async function fishModelStatus(modelId) {
   const key = process.env.FISH_API_KEY;
   const response = await fetch(FISH_BASE + "/model/" + encodeURIComponent(modelId), {
@@ -176,6 +196,9 @@ async function cloneVoice(auth) {
     updatedAt: new Date().toISOString()
   };
   await saveVoiceConfig(auth, saved);
+  // The clone is stored privately by Fish Audio. Remove the original media sample
+  // from the shared lecture bucket once the model has been safely recorded.
+  await deleteVoiceSample(auth);
 
   for (let attempt = 0; attempt < 10 && state !== "trained" && state !== "failed"; attempt++) {
     await delay(2000);
