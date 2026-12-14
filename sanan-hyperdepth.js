@@ -31,8 +31,12 @@
       root.querySelector(".min-h-screen.cyber-grid-bg");
   }
 
+  function isScrolling() {
+    return document.documentElement.classList.contains("sanan-motion-scrolling");
+  }
+
   function updateAmbientPointer(event) {
-    if (!shell || !event || event.pointerType === "touch") return;
+    if (isScrolling() || !shell || !event || event.pointerType === "touch") return;
     lastPointer = { x: event.clientX, y: event.clientY };
     if (pointerFrame) return;
 
@@ -45,7 +49,7 @@
   }
 
   function rotateCard(card, event) {
-    if (!finePointer || reducedMotion || !event || event.pointerType === "touch") return;
+    if (isScrolling() || !finePointer || reducedMotion || !event || event.pointerType === "touch") return;
     var rect = card.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
 
@@ -117,11 +121,25 @@
     /* The original Mage UI layer already tilts its first cards. Keep one tilt listener per card. */
     if (card.classList.contains("mage-ui-tilt") || !finePointer || reducedMotion) return;
 
+    var cardPointerFrame = 0;
+    var latestCardPointer = null;
+
     card.addEventListener("pointermove", function (event) {
-      rotateCard(card, event);
+      if (isScrolling() || event.pointerType === "touch") return;
+      latestCardPointer = { clientX: event.clientX, clientY: event.clientY };
+      if (cardPointerFrame) return;
+      cardPointerFrame = window.requestAnimationFrame(function () {
+        cardPointerFrame = 0;
+        if (!latestCardPointer || isScrolling()) return;
+        rotateCard(card, latestCardPointer);
+        latestCardPointer = null;
+      });
     }, { passive: true });
 
     card.addEventListener("pointerleave", function () {
+      latestCardPointer = null;
+      if (cardPointerFrame) window.cancelAnimationFrame(cardPointerFrame);
+      cardPointerFrame = 0;
       resetCard(card);
     }, { passive: true });
 
@@ -143,15 +161,29 @@
     control.classList.add("sanan-hd-control");
 
     if (!finePointer || reducedMotion) return;
+    var controlFrame = 0;
+    var latestControlPointer = null;
+
     control.addEventListener("pointermove", function (event) {
-      if (event.pointerType === "touch") return;
-      var rect = control.getBoundingClientRect();
-      var dx = ((event.clientX - rect.left) / rect.width - 0.5) * 7;
-      var dy = ((event.clientY - rect.top) / rect.height - 0.5) * 7;
-      control.style.translate = dx.toFixed(1) + "px " + dy.toFixed(1) + "px";
+      if (isScrolling() || event.pointerType === "touch") return;
+      latestControlPointer = { x: event.clientX, y: event.clientY };
+      if (controlFrame) return;
+      controlFrame = window.requestAnimationFrame(function () {
+        controlFrame = 0;
+        if (!latestControlPointer || isScrolling()) return;
+        var rect = control.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        var dx = ((latestControlPointer.x - rect.left) / rect.width - 0.5) * 7;
+        var dy = ((latestControlPointer.y - rect.top) / rect.height - 0.5) * 7;
+        control.style.translate = dx.toFixed(1) + "px " + dy.toFixed(1) + "px";
+        latestControlPointer = null;
+      });
     }, { passive: true });
 
     control.addEventListener("pointerleave", function () {
+      latestControlPointer = null;
+      if (controlFrame) window.cancelAnimationFrame(controlFrame);
+      controlFrame = 0;
       control.style.translate = "none";
     }, { passive: true });
 
@@ -211,7 +243,7 @@
 
   function scheduleInstall() {
     window.clearTimeout(scanTimer);
-    scanTimer = window.setTimeout(install, 170);
+    scanTimer = window.setTimeout(install, 320);
   }
 
   if (document.readyState === "loading") {
