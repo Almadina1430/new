@@ -140,7 +140,7 @@ assert.ok(authLayer.includes("function showTalkingWelcome()"));
 assert.ok(authLayer.includes("SpeechSynthesisUtterance"));
 assert.ok(authLayer.includes("sanan_talking_welcome_shown"));
 assert.ok(authLayer.includes("avatars.githubusercontent.com/u/223660319?v=4"));
-assert.ok(authLayer.includes("setTimeout(showTalkingWelcome, 160)"));
+assert.ok(authLayer.includes("showTalkingWelcome(); setTimeout(function () { ov.remove(); }, 380)"), "Closing the welcome card must open the talking welcome.");
 assert.ok(authLayer.includes("function selectVoice(voices)"));
 assert.ok(authLayer.includes("/\\b(?:guy|david|mark|alex|daniel"));
 assert.ok(authLayer.includes("natural|online|neural"));
