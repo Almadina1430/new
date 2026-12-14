@@ -903,7 +903,10 @@
     } catch (e) {}
     if (document.getElementById("sn-talkwelcome")) return;
 
-    var message = "Assalamu Alaikum! Welcome to SANAN EDU HUB. I'm Sanan. You'll learn something new every time. Explore our lectures, learning resources, flashcards and quizzes. Let's get started!";
+    var mobileWelcomeVoice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "") || (navigator.maxTouchPoints > 1 && window.matchMedia && window.matchMedia("(hover: none)").matches) || (window.matchMedia && window.matchMedia("(max-width: 680px)").matches);
+    var message = mobileWelcomeVoice
+      ? "Assalamu alaikum. Welcome to Sanan Edu Hub. You can explore our lectures, learning resources, flashcards, and quizzes. Let's get started."
+      : "Assalamu Alaikum! Welcome to SANAN EDU HUB. I'm Sanan. You'll learn something new every time. Explore our lectures, learning resources, flashcards and quizzes. Let's get started!";
     var panel = h("div", { class: "sn-talkwelcome", id: "sn-talkwelcome", role: "status", "aria-live": "polite" });
     var state = h("div", { class: "sn-talk-state", text: "A welcome message from Sanan" });
     var autoClose = null;
@@ -985,17 +988,17 @@
       var maleName = /\b(?:guy|david|mark|alex|daniel|christopher|james|matthew|ryan|andrew|eric|aaron|arthur|george|fred|oliver|male|boy)\b/i;
       function selectVoice(voices) {
         var english = voices.filter(function (voice) { return /^en(?:[-_]|$)/i.test(voice.lang || ""); });
+        function score(voice) {
+          var name = String(voice.name || "");
+          var lang = String(voice.lang || "").toLowerCase().replace(/_/g, "-");
+          return (maleName.test(name) ? 100 : 0) +
+            (/(?:premium|enhanced|natural|online|neural)/i.test(name) ? 35 : 0) +
+            (lang === "en-us" ? 30 : lang.indexOf("en-us-") === 0 ? 25 : 0) +
+            (voice.localService ? 5 : 0);
+        }
         var male = english.filter(function (voice) { return maleName.test(voice.name || ""); });
-        male.sort(function (a, b) {
-          function score(voice) {
-            var name = String(voice.name || "");
-            var lang = String(voice.lang || "").toLowerCase();
-            return (/(?:natural|online|neural)/i.test(name) ? 50 : 0) +
-              (/(?:guy|david|mark|alex|daniel|christopher|james|matthew|ryan|andrew|eric|aaron|arthur|george|fred|oliver)/i.test(name) ? 30 : 0) +
-              (lang === "en-us" || lang === "en_us" ? 20 : 0);
-          }
-          return score(b) - score(a);
-        });
+        male.sort(function (a, b) { return score(b) - score(a); });
+        english.sort(function (a, b) { return score(b) - score(a); });
         return { voice: male[0] || english[0] || null, male: !!male[0] };
       }
 
@@ -1006,17 +1009,17 @@
         function startWhenReady() {
           if (!panel.isConnected) return;
           var voices = window.speechSynthesis.getVoices();
-          if (!voices.length && attempts < 10) {
+          if (!voices.length && attempts < 24) {
             attempts++;
-            setTimeout(startWhenReady, 140);
+            setTimeout(startWhenReady, 150);
             return;
           }
 
           var selected = selectVoice(voices);
           var utterance = new window.SpeechSynthesisUtterance(message);
           utterance.lang = selected.voice ? selected.voice.lang : "en-US";
-          utterance.rate = 0.98;
-          utterance.pitch = 1.07;
+          utterance.rate = mobileWelcomeVoice ? 0.96 : 0.98;
+          utterance.pitch = mobileWelcomeVoice ? 1.0 : 1.07;
           utterance.volume = 1;
           if (selected.voice) utterance.voice = selected.voice;
           state.textContent = selected.male
@@ -1338,6 +1341,17 @@
         "@media(max-width:680px){.sn-lamp-overlay{padding:12px;align-items:flex-start}.sn-lamp-layout{display:flex;flex-direction:column;gap:12px;min-height:0}.sn-lamp-scene{min-height:300px;height:300px;flex:none;border-radius:19px}.sn-lamp-room-glow{width:300px;height:300px;left:50%;top:55%}.sn-lamp-beam{height:230px;top:12%;left:50%;width:360px}.sn-lamp-visual{left:50%;bottom:0;transform:translateX(-50%) scale(.45);transform-origin:bottom center}.sn-lamp-visual:hover{transform:translateX(-50%) scale(.45) translateY(-3px)}.sn-lamp-brand-note{top:9px;left:50%;right:auto;transform:translateX(-50%);width:94%;max-width:none;font-size:7px;letter-spacing:.08em;line-height:1.2;text-align:center}.sn-lamp-brand-note b{font-size:15px;line-height:1.05;margin-top:2px}.sn-lamp-instruction{left:12px;right:auto;bottom:13px;width:105px;font-size:6px;line-height:1.35;letter-spacing:.06em}.sn-lamp-floor{bottom:4%;height:16px}.sn-lamp-card-wrap{padding:0 0 8px}.sn-lamp-card{max-width:none;padding:24px 20px;border-radius:20px}.sn-lamp-topline{margin-bottom:22px}.sn-lamp-heading{font-size:34px}.sn-lamp-subheading{font-size:21px;margin-bottom:22px}.sn-lamp-close{top:16px;right:16px;width:34px;height:34px}}",
         "@media(prefers-reduced-motion:reduce){.sn-lamp-overlay,.sn-lamp-overlay *{transition:none!important;animation:none!important}}"
       ].join("");
+      var mobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "") ||
+        (navigator.maxTouchPoints > 1 && window.matchMedia && window.matchMedia("(hover: none)").matches);
+      if (mobileDevice) {
+        lampStyle.textContent +=
+          ".sn-lamp-overlay{position:fixed!important;inset:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;align-items:flex-start!important;padding:12px!important}" +
+          ".sn-lamp-overlay .sn-lamp-layout{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important;width:100%!important;min-height:0!important}" +
+          ".sn-lamp-overlay .sn-lamp-scene{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;width:100%!important;height:300px!important;min-height:300px!important;flex:0 0 300px!important}" +
+          ".sn-lamp-overlay .sn-lamp-visual{display:block!important;visibility:visible!important;opacity:1!important;left:50%!important;bottom:0!important;transform:translateX(-50%) scale(.45)!important;transform-origin:bottom center!important}" +
+          ".sn-lamp-overlay .sn-lamp-card-wrap{display:flex!important;width:100%!important;flex:none!important;padding:0 0 8px!important}" +
+          ".sn-lamp-overlay .sn-lamp-card{width:100%!important;max-width:none!important}";
+      }
       document.head.appendChild(lampStyle);
     }
 
