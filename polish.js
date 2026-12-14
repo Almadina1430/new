@@ -13,14 +13,14 @@
 
   var CSS = [
     /* ---------- animated multicolor 360-degree viewport frame ---------- */
-    "#sn-edge-orbit{position:fixed;inset:5px;z-index:2147482000;border-radius:14px;pointer-events:none}",
+    "#sn-edge-orbit{position:fixed;inset:2px;z-index:2147482000;border-radius:8px;pointer-events:none}",
     "#sn-edge-orbit::before{content:'';position:absolute;inset:0;border:1px solid rgba(103,232,249,.18);border-radius:inherit;box-shadow:inset 0 0 7px rgba(103,232,249,.035)}",
     "#sn-edge-orbit svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}",
-    "#sn-edge-orbit .sn-edge-trail{fill:none;stroke:rgba(103,232,249,.18);stroke-width:.45;vector-effect:non-scaling-stroke}",
-    "#sn-edge-orbit .sn-edge-runner{fill:none;stroke:url(#sn-edge-spectrum);stroke-width:1.05;stroke-linecap:round;stroke-dasharray:52 348;stroke-dashoffset:0;vector-effect:non-scaling-stroke;filter:url(#sn-edge-glow);animation:snEdgeTravel 8s linear infinite}",
-    "#sn-edge-orbit .sn-edge-runner.second{stroke-width:.7;stroke-dasharray:24 376;animation-duration:12s;animation-direction:reverse;opacity:.82}",
+    "#sn-edge-orbit .sn-edge-trail{fill:none;stroke:rgba(103,232,249,.28);stroke-width:.7;vector-effect:non-scaling-stroke}",
+    "#sn-edge-orbit .sn-edge-runner{fill:none;stroke:url(#sn-edge-spectrum);stroke-width:1.8;stroke-linecap:round;stroke-dasharray:58 342;stroke-dashoffset:0;vector-effect:non-scaling-stroke;filter:url(#sn-edge-glow);animation:snEdgeTravel 8s linear infinite}",
+    "#sn-edge-orbit .sn-edge-runner.second{stroke-width:1.15;stroke-dasharray:30 370;animation-duration:12s;animation-direction:reverse;opacity:.88}",
     "@keyframes snEdgeTravel{to{stroke-dashoffset:-400}}",
-    "@media(max-width:640px){#sn-edge-orbit{inset:3px;border-radius:10px}#sn-edge-orbit .sn-edge-runner{stroke-width:.9}}",
+    "@media(max-width:640px){#sn-edge-orbit{inset:1px;border-radius:6px}#sn-edge-orbit .sn-edge-runner{stroke-width:1.5}#sn-edge-orbit .sn-edge-runner.second{stroke-width:1px}}",
     "@media(prefers-reduced-motion:reduce){#sn-edge-orbit .sn-edge-runner{animation:none;opacity:.45}}",
 
     /* ---------- base ---------- */
@@ -116,13 +116,13 @@
           '<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="15s" repeatCount="indefinite"/>' +
         '</linearGradient>' +
         '<filter id="sn-edge-glow" x="-50%" y="-50%" width="200%" height="200%">' +
-          '<feGaussianBlur stdDeviation="1.2" result="softGlow"/>' +
+          '<feGaussianBlur stdDeviation="1.5" result="softGlow"/>' +
           '<feMerge><feMergeNode in="softGlow"/><feMergeNode in="SourceGraphic"/></feMerge>' +
         '</filter>' +
       '</defs>' +
-      '<rect class="sn-edge-trail" x="1.5" y="1.5" width="97" height="97" rx="2" pathLength="400"/>' +
-      '<rect class="sn-edge-runner" x="1.5" y="1.5" width="97" height="97" rx="2" pathLength="400"/>' +
-      '<rect class="sn-edge-runner second" x="1.5" y="1.5" width="97" height="97" rx="2" pathLength="400"/>' +
+      '<rect class="sn-edge-trail" x=".25" y=".25" width="99.5" height="99.5" rx=".45" pathLength="400"/>' +
+      '<rect class="sn-edge-runner" x=".25" y=".25" width="99.5" height="99.5" rx=".45" pathLength="400"/>' +
+      '<rect class="sn-edge-runner second" x=".25" y=".25" width="99.5" height="99.5" rx=".45" pathLength="400"/>' +
     '</svg>';
     document.body.appendChild(edge);
     /* ---------- decorative layers ---------- */
