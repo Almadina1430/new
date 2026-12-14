@@ -1246,11 +1246,13 @@
 
   /* ---- sign in / create account / reset ---- */
   /* ---- Lamp login: presentation only. Supabase auth calls remain unchanged. ---- */
-  function openAuth(initial) {
+  function openAuth(initial, entrance) {
+    entrance = entrance === true;
     var mode = initial || "in";
     var box = h("div");
     var overlay = h("div", { class: "sn-lamp-overlay", role: "dialog", "aria-modal": "true", "aria-label": "SANAN EDU HUB sign in", "data-light": "on" });
     var close = function () {
+      if (entrance) return;
       overlay.remove();
       document.removeEventListener("keydown", esc);
     };
@@ -1477,7 +1479,7 @@
 
     render();
     var cardWrap = h("div", { class: "sn-lamp-card-wrap" }, card);
-    overlay.appendChild(closeButton);
+    if (!entrance) overlay.appendChild(closeButton);
     overlay.appendChild(h("div", { class: "sn-lamp-layout" }, scene, cardWrap));
     overlay.addEventListener("mousedown", function (event) { if (event.target === overlay) close(); });
     document.addEventListener("keydown", esc);
@@ -1780,7 +1782,13 @@
       setTimeout(function () {
         if (startupNotice) whenBody(function () { toast(startupNotice[0], startupNotice[1]); });
       }, 1200);
-      setTimeout(function () { whenBody(maybeWelcome); }, 900);
+      setTimeout(function () {
+        whenBody(function () {
+          var passwordRecovery = /type=recovery/i.test(location.hash || "");
+          if (!session && !passwordRecovery) openAuth("in", true);
+          else maybeWelcome();
+        });
+      }, 900);
     });
   }
   window.addEventListener("beforeunload", function () { if (userTimer) { clearTimeout(userTimer); saveUser(); } });
