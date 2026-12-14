@@ -16,20 +16,50 @@ alter table public.sanan_leaderboard enable row level security;
 
 drop policy if exists "Members view leaderboard" on public.sanan_leaderboard;
 create policy "Members view leaderboard" on public.sanan_leaderboard
-for select to authenticated using (true);
+for select to authenticated using (
+  exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
+);
 
 drop policy if exists "Members join own leaderboard entry" on public.sanan_leaderboard;
 create policy "Members join own leaderboard entry" on public.sanan_leaderboard
-for insert to authenticated with check (user_id = auth.uid());
+for insert to authenticated with check (
+  user_id = auth.uid()
+  and exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
+);
 
 drop policy if exists "Members update own leaderboard entry" on public.sanan_leaderboard;
 create policy "Members update own leaderboard entry" on public.sanan_leaderboard
-for update to authenticated using (user_id = auth.uid())
-with check (user_id = auth.uid());
+for update to authenticated
+using (
+  user_id = auth.uid()
+  and exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
+)
+with check (
+  user_id = auth.uid()
+  and exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
+);
 
 drop policy if exists "Members leave own leaderboard entry" on public.sanan_leaderboard;
 create policy "Members leave own leaderboard entry" on public.sanan_leaderboard
-for delete to authenticated using (user_id = auth.uid());
+for delete to authenticated using (
+  user_id = auth.uid()
+  and exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
+);
 
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.sanan_leaderboard to authenticated;
