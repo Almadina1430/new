@@ -1245,54 +1245,245 @@
   }
 
   /* ---- sign in / create account / reset ---- */
+  /* ---- Lamp login: presentation only. Supabase auth calls remain unchanged. ---- */
   function openAuth(initial) {
     var mode = initial || "in";
-    var box = h("div"), m;
+    var box = h("div");
+    var overlay = h("div", { class: "sn-lamp-overlay", role: "dialog", "aria-modal": "true", "aria-label": "SANAN EDU HUB sign in", "data-light": "on" });
+    var close = function () {
+      overlay.remove();
+      document.removeEventListener("keydown", esc);
+    };
+    function esc(e) { if (e.key === "Escape") close(); }
+
+    if (!document.getElementById("sn-lamp-login-style")) {
+      var lampStyle = document.createElement("style");
+      lampStyle.id = "sn-lamp-login-style";
+      lampStyle.textContent = [
+        ".sn-lamp-overlay{--lamp-gold:#ffc477;--lamp-bright:#ffb45c;position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;overflow:auto;padding:clamp(12px,2.4vw,32px);background:#120b0a;color:#f8eee3;font-family:'Plus Jakarta Sans',system-ui,sans-serif;isolation:isolate;transition:background .8s ease}",
+        ".sn-lamp-overlay:before{content:'';position:fixed;inset:0;z-index:-2;background:radial-gradient(ellipse at 24% 48%,rgba(190,94,34,.34),transparent 46%),radial-gradient(ellipse at 80% 12%,rgba(111,61,40,.2),transparent 34%),linear-gradient(120deg,#24120d 0%,#1a0e0f 48%,#0e0b12 100%);transition:filter .8s ease,background .8s ease}",
+        ".sn-lamp-overlay:after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.56) 100%)}",
+        ".sn-lamp-overlay[data-light='dim']{--lamp-gold:#a6b8ed;--lamp-bright:#829bdc;background:#090d19}",
+        ".sn-lamp-overlay[data-light='dim']:before{background:radial-gradient(ellipse at 24% 48%,rgba(67,93,157,.28),transparent 46%),radial-gradient(ellipse at 80% 12%,rgba(81,61,120,.18),transparent 34%),linear-gradient(120deg,#10192a 0%,#10121f 48%,#090b13 100%)}",
+        ".sn-lamp-layout{width:min(1240px,100%);min-height:min(790px,calc(100dvh - 48px));display:grid;grid-template-columns:minmax(0,1.08fr) minmax(390px,.92fr);align-items:center;gap:clamp(22px,4vw,64px);margin:auto}",
+        ".sn-lamp-scene{position:relative;min-height:min(730px,calc(100dvh - 72px));height:100%;overflow:hidden;border-radius:28px;background:linear-gradient(145deg,rgba(111,57,31,.46),rgba(37,20,22,.08) 48%,rgba(12,12,22,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.08);transition:background .8s ease}",
+        ".sn-lamp-scene:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 38% 56%,rgba(214,130,67,.28),transparent 45%),linear-gradient(90deg,rgba(255,195,120,.05),transparent 75%);transition:opacity .8s ease}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-scene{background:linear-gradient(145deg,rgba(36,55,95,.4),rgba(18,22,41,.12) 48%,rgba(8,11,20,.16))}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-scene:before{opacity:.28}",
+        ".sn-lamp-room-glow{position:absolute;width:540px;height:540px;left:38%;top:47%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,179,94,.22),rgba(185,93,45,.12) 35%,transparent 70%);filter:blur(10px);transition:all .9s ease;pointer-events:none}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-room-glow{background:radial-gradient(circle,rgba(119,152,230,.2),rgba(71,89,153,.1) 38%,transparent 70%);transform:translate(-50%,-50%) scale(.72)}",
+        ".sn-lamp-beam{position:absolute;width:min(680px,110%);height:76%;left:38%;top:18%;transform:translateX(-50%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);background:linear-gradient(180deg,rgba(255,206,143,.2),rgba(255,178,100,.08) 50%,transparent);filter:blur(12px);opacity:.9;transition:opacity .8s ease,background .8s ease;pointer-events:none}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-beam{opacity:.18;background:linear-gradient(180deg,rgba(143,170,255,.2),rgba(94,120,200,.05),transparent)}",
+        ".sn-lamp-visual{position:absolute;z-index:2;left:38%;bottom:7%;width:310px;height:590px;transform:translateX(-50%);border:0;background:transparent;cursor:pointer;padding:0;outline:none;transition:filter .8s ease,transform .35s ease;filter:drop-shadow(0 22px 25px rgba(0,0,0,.26))}",
+        ".sn-lamp-visual:hover{transform:translateX(-50%) translateY(-4px)}.sn-lamp-visual:focus-visible{outline:2px solid var(--lamp-gold);outline-offset:8px;border-radius:40px}",
+        ".sn-lamp-shade{position:absolute;z-index:4;top:64px;left:50%;transform:translateX(-50%);width:210px;height:145px;clip-path:polygon(13% 0,87% 0,100% 94%,0 94%);border-radius:32px 32px 14px 14px;background:repeating-linear-gradient(90deg,rgba(255,239,202,.94) 0 9px,rgba(217,157,91,.92) 9px 15px,rgba(255,221,164,.96) 15px 23px);box-shadow:inset 0 -15px 22px rgba(115,65,30,.3),0 12px 28px rgba(255,184,99,.28);transition:filter .8s ease,background .8s ease}",
+        ".sn-lamp-shade:before{content:'';position:absolute;left:0;right:0;top:0;height:14px;border-radius:50%;background:linear-gradient(90deg,#a96a35,#f5d49c 32%,#a96a35 68%,#f5d49c)}",
+        ".sn-lamp-shade:after{content:'';position:absolute;left:5%;right:5%;bottom:0;height:14px;border-radius:50%;background:linear-gradient(90deg,rgba(125,74,35,.5),rgba(255,239,202,.7),rgba(125,74,35,.45))}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-shade{filter:saturate(.5) brightness(.65);background:repeating-linear-gradient(90deg,#9eabc9 0 9px,#68799f 9px 15px,#b2bdd7 15px 23px)}",
+        ".sn-lamp-finial{position:absolute;z-index:5;top:47px;left:50%;width:8px;height:20px;transform:translateX(-50%);border-radius:8px 8px 2px 2px;background:linear-gradient(90deg,#8a5a2c,#f5d28d,#8a5a2c)}",
+        ".sn-lamp-neck{position:absolute;z-index:3;top:194px;left:50%;width:17px;height:20px;transform:translateX(-50%);background:linear-gradient(90deg,#76502c,#e6c17d,#76502c)}",
+        ".sn-lamp-stem{position:absolute;z-index:2;top:210px;left:50%;width:9px;height:315px;transform:translateX(-50%);background:linear-gradient(90deg,#5b3c23,#d8ad68 42%,#8d6338 75%,#4b321f);border-radius:8px}",
+        ".sn-lamp-foot{position:absolute;z-index:2;left:50%;bottom:25px;width:20px;height:20px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle at 35% 30%,#f6d995,#9a6a34 70%);box-shadow:0 3px 7px rgba(0,0,0,.35)}",
+        ".sn-lamp-leg{position:absolute;z-index:1;top:510px;left:50%;width:7px;height:95px;transform-origin:top center;border-radius:8px;background:linear-gradient(90deg,#654323,#d4a66b,#704a2b)}",
+        ".sn-lamp-leg.a{transform:translateX(-50%) rotate(16deg)}.sn-lamp-leg.b{transform:translateX(-50%) rotate(-16deg)}",
+        ".sn-lamp-chain{position:absolute;z-index:6;top:190px;left:calc(50% + 16px);width:36px;height:105px;border-right:3px dotted rgba(245,218,171,.9);border-bottom:3px dotted rgba(245,218,171,.8);border-radius:0 0 30px 0;transform:rotate(8deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));transition:transform .4s ease}",
+        ".sn-lamp-chain:after{content:'';position:absolute;right:-5px;bottom:-8px;width:10px;height:15px;border-radius:8px;background:linear-gradient(90deg,#76502c,#f0d094,#76502c)}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-chain{transform:rotate(-8deg) translateY(9px)}",
+        ".sn-lamp-floor{position:absolute;left:5%;right:5%;bottom:6%;height:34px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.6),transparent 70%);filter:blur(5px)}",
+        ".sn-lamp-instruction{position:absolute;left:8%;bottom:18%;z-index:3;color:rgba(255,226,190,.68);font:700 10px 'JetBrains Mono',monospace;letter-spacing:.2em;text-transform:uppercase;transition:color .8s ease}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-instruction{color:rgba(188,205,255,.62)}",
+        ".sn-lamp-brand-note{position:absolute;left:8%;top:8%;z-index:3;color:rgba(255,232,206,.7);font:700 10px 'JetBrains Mono',monospace;letter-spacing:.2em}",
+        ".sn-lamp-brand-note b{display:block;margin-top:10px;color:#fff1de;font:500 clamp(22px,3vw,34px) Georgia,serif;letter-spacing:-.03em;line-height:1.18}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-brand-note{color:rgba(205,216,255,.65)}.sn-lamp-overlay[data-light='dim'] .sn-lamp-brand-note b{color:#e3eaff}",
+        ".sn-lamp-card-wrap{display:flex;align-items:center;justify-content:center;padding:8px 10px 8px 0}",
+        ".sn-lamp-card{position:relative;width:100%;max-width:460px;padding:clamp(25px,3.1vw,42px);border:1px solid rgba(255,224,193,.28);border-radius:27px;background:linear-gradient(145deg,rgba(89,68,68,.62),rgba(35,27,37,.66));backdrop-filter:blur(28px) saturate(125%);-webkit-backdrop-filter:blur(28px) saturate(125%);box-shadow:0 28px 85px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16);overflow:hidden;transition:border-color .8s ease,background .8s ease,box-shadow .8s ease}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-card{border-color:rgba(167,190,255,.25);background:linear-gradient(145deg,rgba(43,58,87,.62),rgba(24,28,48,.72));box-shadow:0 28px 85px rgba(0,0,0,.5),inset 0 1px 0 rgba(225,235,255,.13)}",
+        ".sn-lamp-card:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 92% 4%,rgba(255,213,165,.13),transparent 34%)}",
+        ".sn-lamp-card-inner{position:relative;z-index:1}",
+        ".sn-lamp-topline{display:flex;align-items:center;justify-content:space-between;margin-bottom:29px}",
+        ".sn-lamp-brand{display:flex;align-items:center;gap:10px;color:#f5d9ae;font:800 10px 'JetBrains Mono',monospace;letter-spacing:.22em}",
+        ".sn-lamp-brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;border:1px solid rgba(255,211,158,.32);background:rgba(255,191,112,.12);font-size:16px;color:#ffd08b;box-shadow:0 0 20px rgba(255,179,93,.12)}",
+        ".sn-lamp-status{padding:6px 10px;border:1px solid rgba(255,228,203,.2);border-radius:999px;color:rgba(255,235,214,.73);font:700 9px 'JetBrains Mono',monospace;letter-spacing:.12em}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-brand{color:#cfdbff}.sn-lamp-overlay[data-light='dim'] .sn-lamp-brand-mark{color:#c9d8ff;border-color:rgba(174,194,255,.3);background:rgba(133,164,255,.1)}.sn-lamp-overlay[data-light='dim'] .sn-lamp-status{color:#c0cfff;border-color:rgba(174,194,255,.2)}",
+        ".sn-lamp-heading{margin:0;color:#fff5e9;font:400 clamp(32px,3.2vw,42px)/1.04 Georgia,'Times New Roman',serif;letter-spacing:-.045em}",
+        ".sn-lamp-subheading{margin:7px 0 27px;color:#e8bc8e;font:italic 400 clamp(20px,2.3vw,27px)/1.18 Georgia,'Times New Roman',serif}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-heading{color:#f1f4ff}.sn-lamp-overlay[data-light='dim'] .sn-lamp-subheading{color:#b9c9f5}",
+        ".sn-lamp-fields{display:grid;gap:14px}",
+        ".sn-lamp-field label{display:block;margin:0 0 7px 1px;color:rgba(255,232,210,.68);font:700 9px 'JetBrains Mono',monospace;letter-spacing:.19em}",
+        ".sn-lamp-input-wrap{position:relative}",
+        ".sn-lamp-input{width:100%;height:52px;padding:0 46px 0 15px;border-radius:13px;border:1px solid rgba(255,228,207,.13);background:rgba(16,13,19,.42);color:#fff4e7;font:500 13px 'Plus Jakarta Sans',system-ui,sans-serif;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}",
+        ".sn-lamp-input::placeholder{color:rgba(255,232,210,.35)}.sn-lamp-input:focus{border-color:rgba(255,195,127,.65);background:rgba(13,11,17,.62);box-shadow:0 0 0 3px rgba(255,187,111,.12)}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-field label{color:rgba(205,219,255,.7)}.sn-lamp-overlay[data-light='dim'] .sn-lamp-input{border-color:rgba(190,207,255,.16);background:rgba(8,12,24,.45);color:#f0f4ff}.sn-lamp-overlay[data-light='dim'] .sn-lamp-input:focus{border-color:rgba(163,188,255,.68);box-shadow:0 0 0 3px rgba(130,160,255,.13)}",
+        ".sn-lamp-field-icon{position:absolute;top:50%;left:15px;transform:translateY(-50%);color:rgba(255,219,177,.64);font-size:15px;pointer-events:none}",
+        ".sn-lamp-input.has-icon{padding-left:42px}.sn-lamp-eye{position:absolute;top:50%;right:10px;transform:translateY(-50%);border:0;background:transparent;color:rgba(255,232,210,.6);font-size:11px;font-weight:700;cursor:pointer;padding:8px}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-field-icon,.sn-lamp-overlay[data-light='dim'] .sn-lamp-eye{color:#b9c9f5}",
+        ".sn-lamp-options{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:17px}",
+        ".sn-lamp-session-note{color:rgba(255,232,210,.62);font-size:10px;line-height:1.4}",
+        ".sn-lamp-link{border:0;background:transparent;padding:0;color:#f2c58e;font:700 11px 'Plus Jakarta Sans',system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-link{color:#c1d0ff}",
+        ".sn-lamp-submit{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;margin-top:24px;border:0;border-radius:14px;background:linear-gradient(100deg,#f5cc87,#ee9848);color:#382113;font:800 13px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 25px rgba(231,142,63,.22);transition:transform .2s,filter .2s,box-shadow .2s}",
+        ".sn-lamp-submit:hover{transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 14px 28px rgba(231,142,63,.3)}.sn-lamp-submit:disabled{opacity:.6;cursor:wait;transform:none}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-submit{background:linear-gradient(100deg,#b9caff,#849fe5);color:#121a32;box-shadow:0 10px 25px rgba(102,137,222,.2)}",
+        ".sn-lamp-footer{margin:19px 0 0;text-align:center;color:rgba(255,232,210,.62);font-size:11px}.sn-lamp-footer button{margin-left:4px}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-footer{color:rgba(205,219,255,.64)}",
+        ".sn-lamp-message{min-height:0}.sn-lamp-message:empty{display:none}.sn-lamp-message .sn-msg{margin-top:12px}",
+        ".sn-lamp-close{position:fixed;top:18px;right:22px;z-index:5;width:40px;height:40px;border:1px solid rgba(255,232,210,.2);border-radius:50%;background:rgba(0,0,0,.2);color:#f8eee3;font-size:24px;line-height:1;cursor:pointer;backdrop-filter:blur(12px)}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-close{color:#e1e9ff;border-color:rgba(190,207,255,.2)}",
+        ".sn-lamp-visual:after{content:'';position:absolute;left:50%;top:180px;width:11px;height:11px;transform:translateX(-50%);border-radius:50%;background:#fff5d8;box-shadow:0 0 18px 9px rgba(255,211,145,.9),0 0 78px 35px rgba(255,179,92,.5);opacity:.9;transition:all .8s ease;pointer-events:none}",
+        ".sn-lamp-overlay[data-light='dim'] .sn-lamp-visual:after{background:#cbd8ff;box-shadow:0 0 10px 5px rgba(181,202,255,.55),0 0 45px 20px rgba(112,145,230,.25);opacity:.45}",
+        ".sn-lamp-visual:active .sn-lamp-chain{transform:rotate(14deg) translateY(7px)}",
+        "@media(max-width:900px){.sn-lamp-overlay{align-items:flex-start}.sn-lamp-layout{grid-template-columns:minmax(0,1fr) minmax(340px,.95fr);gap:12px;min-height:calc(100dvh - 30px)}.sn-lamp-scene{min-height:640px}.sn-lamp-visual{left:47%;transform:translateX(-50%) scale(.86);transform-origin:bottom center}.sn-lamp-visual:hover{transform:translateX(-50%) scale(.86) translateY(-4px)}.sn-lamp-instruction{left:4%;font-size:8px}}",
+        "@media(max-width:680px){.sn-lamp-overlay{padding:12px;align-items:flex-start}.sn-lamp-layout{display:flex;flex-direction:column;gap:12px;min-height:0}.sn-lamp-scene{min-height:255px;height:255px;flex:none;border-radius:19px}.sn-lamp-room-glow{width:300px;height:300px;left:50%;top:55%}.sn-lamp-beam{height:230px;top:12%;left:50%;width:360px}.sn-lamp-visual{left:50%;bottom:-178px;transform:translateX(-50%) scale(.53);transform-origin:bottom center}.sn-lamp-visual:hover{transform:translateX(-50%) scale(.53) translateY(-3px)}.sn-lamp-brand-note{top:15px;left:17px;font-size:8px}.sn-lamp-brand-note b{font-size:19px;margin-top:5px}.sn-lamp-instruction{left:auto;right:14px;bottom:18px;font-size:7px;letter-spacing:.12em}.sn-lamp-floor{bottom:4%;height:16px}.sn-lamp-card-wrap{padding:0 0 8px}.sn-lamp-card{max-width:none;padding:24px 20px;border-radius:20px}.sn-lamp-topline{margin-bottom:22px}.sn-lamp-heading{font-size:34px}.sn-lamp-subheading{font-size:21px;margin-bottom:22px}.sn-lamp-close{top:16px;right:16px;width:34px;height:34px}}",
+        "@media(prefers-reduced-motion:reduce){.sn-lamp-overlay,.sn-lamp-overlay *{transition:none!important;animation:none!important}}"
+      ].join("");
+      document.head.appendChild(lampStyle);
+    }
+
+    var closeButton = h("button", { class: "sn-lamp-close", type: "button", "aria-label": "Close sign in", onclick: close, text: "×" });
+    var scene = h("section", { class: "sn-lamp-scene" },
+      h("div", { class: "sn-lamp-room-glow" }),
+      h("div", { class: "sn-lamp-beam" }),
+      h("div", { class: "sn-lamp-brand-note" }, "A BRIGHTER WAY TO LEARN", h("b", { text: "Your classroom.\nYour light." })),
+      h("div", { class: "sn-lamp-floor" }));
+    var lamp = h("button", { class: "sn-lamp-visual", type: "button", "aria-label": "Toggle lamp lighting", "aria-pressed": "true", title: "Click to dim or brighten the lamp" },
+      h("span", { class: "sn-lamp-finial" }),
+      h("span", { class: "sn-lamp-shade" }),
+      h("span", { class: "sn-lamp-neck" }),
+      h("span", { class: "sn-lamp-stem" }),
+      h("span", { class: "sn-lamp-leg a" }),
+      h("span", { class: "sn-lamp-leg b" }),
+      h("span", { class: "sn-lamp-foot" }),
+      h("span", { class: "sn-lamp-chain" }));
+    var instruction = h("div", { class: "sn-lamp-instruction", text: "PULL THE CHAIN TO CHANGE THE LIGHT" });
+    scene.appendChild(lamp);
+    scene.appendChild(instruction);
+
+    lamp.addEventListener("click", function () {
+      var dim = overlay.getAttribute("data-light") !== "dim";
+      overlay.setAttribute("data-light", dim ? "dim" : "on");
+      lamp.setAttribute("aria-pressed", String(!dim));
+      instruction.textContent = dim ? "LIGHT DIMMED · CLICK TO BRIGHTEN" : "LIGHT ON · CLICK TO DIM";
+    });
+
+    var card = h("section", { class: "sn-lamp-card" });
+    var cardInner = h("div", { class: "sn-lamp-card-inner" });
+    var brand = h("div", { class: "sn-lamp-brand" },
+      h("span", { class: "sn-lamp-brand-mark", text: "✦" }),
+      h("span", { text: "SANAN EDU HUB" }));
+    var status = h("span", { class: "sn-lamp-status", text: "● SECURE ACCESS" });
+    var topLine = h("div", { class: "sn-lamp-topline" }, brand, status);
+    var heading = h("h1", { class: "sn-lamp-heading" });
+    var subheading = h("p", { class: "sn-lamp-subheading" });
+    var formArea = h("div");
+    cardInner.appendChild(topLine);
+    cardInner.appendChild(heading);
+    cardInner.appendChild(subheading);
+    cardInner.appendChild(formArea);
+    card.appendChild(cardInner);
+
     function render() {
-      box.innerHTML = "";
-      var msg = h("div");
-      var name = h("input", { class: "sn-in", type: "text", autocomplete: "name", placeholder: "Your name" });
-      var email = h("input", { class: "sn-in", type: "email", autocomplete: "email", placeholder: "you@example.com" });
-      var pass = h("input", { class: "sn-in", type: "password", autocomplete: mode === "up" ? "new-password" : "current-password", placeholder: mode === "up" ? "At least 8 characters" : "Your password" });
-      var go = h("button", { class: "sn-btn sn-green", style: "width:100%;justify-content:center;margin-top:16px;padding:.8rem", type: "button", text: mode === "up" ? "Create account" : "Sign in" });
-      function say(t, ok) { msg.innerHTML = ""; msg.appendChild(h("div", { class: "sn-msg " + (ok ? "ok" : "err"), text: t })); }
+      formArea.innerHTML = "";
+      var msg = h("div", { class: "sn-lamp-message", "aria-live": "polite" });
+      var name = h("input", { class: "sn-lamp-input has-icon", type: "text", autocomplete: "name", placeholder: "Your full name" });
+      var email = h("input", { class: "sn-lamp-input has-icon", type: "email", autocomplete: "email", placeholder: "you@example.com" });
+      var pass = h("input", { class: "sn-lamp-input has-icon", type: "password", autocomplete: mode === "up" ? "new-password" : "current-password", placeholder: mode === "up" ? "At least 8 characters" : "Your password" });
+      var eye = h("button", { class: "sn-lamp-eye", type: "button", "aria-label": "Show password", text: "SHOW" });
+      eye.addEventListener("click", function () {
+        var showing = pass.type === "password";
+        pass.type = showing ? "text" : "password";
+        eye.textContent = showing ? "HIDE" : "SHOW";
+        eye.setAttribute("aria-label", showing ? "Hide password" : "Show password");
+      });
+      var go = h("button", { class: "sn-lamp-submit", type: "button" }, mode === "up" ? "Create account" : "Sign in", h("span", { text: "→" }));
+      function say(text, ok) {
+        msg.innerHTML = "";
+        msg.appendChild(h("div", { class: "sn-msg " + (ok ? "ok" : "err"), text: text }));
+      }
       async function submit() {
         var em = email.value.trim(), pw = pass.value;
         if (!em || !pw) return say("Please enter your email and password.");
         if (mode === "up" && pw.length < 8) return say("Password must be at least 8 characters.");
-        go.disabled = true; go.textContent = "Please wait…";
+        if (mode === "up" && !name.value.trim()) return say("Please enter your full name.");
+        go.disabled = true;
+        go.textContent = mode === "up" ? "Creating your account…" : "Signing you in…";
         try {
           if (mode === "up") {
-            var r = await sb.auth.signUp({ email: em, password: pw, options: { data: { full_name: name.value.trim() || em.split("@")[0] }, emailRedirectTo: location.origin } });
+            var r = await sb.auth.signUp({
+              email: em,
+              password: pw,
+              options: { data: { full_name: name.value.trim() }, emailRedirectTo: location.origin }
+            });
             if (r.error) throw r.error;
             if (r.data.session) return location.reload();
-            say("Account created! Check your email and click the confirmation link, then sign in.", true);
+            say("Your account has been created. Check your email and confirm your address, then sign in.", true);
           } else {
             var r2 = await sb.auth.signInWithPassword({ email: em, password: pw });
             if (r2.error) throw r2.error;
             return location.reload();
           }
-        } catch (e) { say(niceError(e)); }
-        go.disabled = false; go.textContent = mode === "up" ? "Create account" : "Sign in";
+        } catch (error) {
+          say(niceError(error));
+        }
+        go.disabled = false;
+        go.innerHTML = "";
+        go.appendChild(document.createTextNode(mode === "up" ? "Create account" : "Sign in"));
+        go.appendChild(h("span", { text: "→" }));
       }
+
+      var fields = h("div", { class: "sn-lamp-fields" });
+      if (mode === "up") {
+        fields.appendChild(h("div", { class: "sn-lamp-field" },
+          h("label", { text: "YOUR NAME" }),
+          h("div", { class: "sn-lamp-input-wrap" }, h("span", { class: "sn-lamp-field-icon", text: "♙" }), name)));
+      }
+      fields.appendChild(h("div", { class: "sn-lamp-field" },
+        h("label", { text: "EMAIL ADDRESS" }),
+        h("div", { class: "sn-lamp-input-wrap" }, h("span", { class: "sn-lamp-field-icon", text: "✉" }), email)));
+      fields.appendChild(h("div", { class: "sn-lamp-field" },
+        h("label", { text: "PASSWORD" }),
+        h("div", { class: "sn-lamp-input-wrap" }, h("span", { class: "sn-lamp-field-icon", text: "▣" }), pass, eye)));
+
+      var options = h("div", { class: "sn-lamp-options" },
+        h("span", { class: "sn-lamp-session-note", text: "Your session stays signed in on this device." }),
+        mode === "in" ? h("button", { class: "sn-lamp-link", type: "button", text: "Forgot password?", onclick: async function () {
+          var em = email.value.trim();
+          if (!em) return say("Enter your email address first, then choose Forgot password.");
+          try {
+            var reset = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin });
+            if (reset.error) throw reset.error;
+            say("Password reset link sent. Check your email.", true);
+          } catch (error) { say(niceError(error)); }
+        } }) : h("span", { class: "sn-lamp-session-note", text: "Use a valid email address." }));
+
       go.addEventListener("click", submit);
-      [email, pass, name].forEach(function (i) { i.addEventListener("keydown", function (e) { if (e.key === "Enter") submit(); }); });
-      var forgot = h("button", { class: "sn-link", type: "button", text: "Forgot password?", onclick: async function () {
-        var em = email.value.trim(); if (!em) return say("Type your email above first, then click “Forgot password?”.");
-        var r = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin });
-        r.error ? say(niceError(r.error)) : say("Password reset link sent. Check your email.", true);
-      } });
-      box.appendChild(h("div", { class: "sn-tabs" },
-        h("button", { class: "sn-tab" + (mode === "in" ? " on" : ""), type: "button", text: "Sign in", onclick: function () { mode = "in"; render(); } }),
-        h("button", { class: "sn-tab" + (mode === "up" ? " on" : ""), type: "button", text: "Create account", onclick: function () { mode = "up"; render(); } })));
-      if (mode === "up") { box.appendChild(h("label", { class: "sn-lbl", text: "FULL NAME" })); box.appendChild(name); }
-      box.appendChild(h("label", { class: "sn-lbl", text: "EMAIL" })); box.appendChild(email);
-      box.appendChild(h("label", { class: "sn-lbl", text: "PASSWORD" })); box.appendChild(pass);
-      box.appendChild(go); box.appendChild(msg);
-      if (mode === "in") box.appendChild(forgot);
+      [name, email, pass].forEach(function (input) {
+        input.addEventListener("keydown", function (event) { if (event.key === "Enter") submit(); });
+      });
+      heading.textContent = mode === "up" ? "Join the academy." : "Welcome back.";
+      subheading.textContent = mode === "up" ? "Your next chapter starts here." : "The light is on for you.";
+      formArea.appendChild(fields);
+      formArea.appendChild(options);
+      formArea.appendChild(go);
+      formArea.appendChild(msg);
+
+      var footer = h("p", { class: "sn-lamp-footer" },
+        mode === "up" ? "Already have an account?" : "New to SANAN EDU HUB?",
+        h("button", { class: "sn-lamp-link", type: "button", text: mode === "up" ? "Sign in" : "Create an account", onclick: function () {
+          mode = mode === "up" ? "in" : "up";
+          render();
+        } }));
+      formArea.appendChild(footer);
     }
+
     render();
-    m = modal("Welcome to SANAN EDU HUB", false, box);
+    var cardWrap = h("div", { class: "sn-lamp-card-wrap" }, card);
+    overlay.appendChild(closeButton);
+    overlay.appendChild(h("div", { class: "sn-lamp-layout" }, scene, cardWrap));
+    overlay.addEventListener("mousedown", function (event) { if (event.target === overlay) close(); });
+    document.addEventListener("keydown", esc);
+    document.body.appendChild(overlay);
+    var first = overlay.querySelector("input");
+    if (first) setTimeout(function () { first.focus(); }, 80);
   }
 
   function openReset() {
