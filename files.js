@@ -3,7 +3,7 @@
  * Word / Excel / PowerPoint, text, audio, video, ZIP and everything else.
  *  - Signed-in members: view, preview and download.
  *  - Administrators: upload (drag & drop, many files at once) and delete.
- * Files live in the private "sanan-files" bucket (see fix-storage.sql); links are temporary and signed.
+ * Files live in the private "sanan-files" bucket. Run supabase/fix-storage.sql once to configure its bucket and access rules; links are temporary and signed.
  */
 (function () {
   "use strict";
