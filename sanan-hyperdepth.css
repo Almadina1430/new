@@ -33,8 +33,8 @@
     radial-gradient(ellipse at 22% 22%, rgba(6, 182, 212, .17), transparent 28%),
     radial-gradient(ellipse at 76% 30%, rgba(16, 185, 129, .12), transparent 26%),
     radial-gradient(ellipse at 52% 82%, rgba(99, 102, 241, .11), transparent 32%);
-  filter: blur(34px);
-  opacity: .36;
+  filter: blur(18px);
+  opacity: .28;
   animation: sananHdAurora 24s ease-in-out infinite alternate;
 }
 
@@ -81,7 +81,7 @@
     box-shadow 260ms ease,
     border-color 260ms ease,
     filter 260ms ease;
-  will-change: rotate;
+  will-change: auto;
 }
 
 .sanan-hd-card::after {
@@ -140,7 +140,7 @@
     scale 190ms ease,
     filter 190ms ease,
     box-shadow 190ms ease;
-  will-change: translate;
+  will-change: auto;
 }
 
 .sanan-hd-control:hover,
@@ -234,4 +234,28 @@
   .sanan-hd-card::after {
     display: none !important;
   }
+}
+
+/* The visual engine suspends its decorative movement during active scrolling. */
+html.sanan-motion-scrolling #root > .min-h-screen.cyber-grid-bg::before,
+html.sanan-motion-scrolling #root > .min-h-screen.cyber-grid-bg::after {
+  animation-play-state: paused !important;
+}
+html.sanan-motion-scrolling .sanan-hd-card,
+html.sanan-motion-scrolling .sanan-hd-depth,
+html.sanan-motion-scrolling .sanan-hd-control,
+html.sanan-motion-scrolling .sanan-hd-control svg,
+html.sanan-motion-scrolling .mage-ui-tilt {
+  transition: none !important;
+  rotate: none !important;
+  translate: none !important;
+  will-change: auto !important;
+}
+html.sanan-motion-scrolling .sanan-hd-card:hover,
+html.sanan-motion-scrolling .sanan-hd-card:focus-within,
+html.sanan-motion-scrolling .sanan-hd-control:hover,
+html.sanan-motion-scrolling .sanan-hd-control:focus-visible,
+html.sanan-motion-scrolling .mage-ui-tilt:hover {
+  box-shadow: none !important;
+  filter: none !important;
 }

@@ -13,7 +13,7 @@
     linear-gradient(rgba(103, 232, 249, 0.026) 1px, transparent 1px),
     linear-gradient(90deg, rgba(103, 232, 249, 0.026) 1px, transparent 1px) !important;
   background-size: auto, auto, auto, 52px 52px, 52px 52px !important;
-  background-attachment: fixed, fixed, fixed, scroll, scroll;
+  background-attachment: scroll, scroll, scroll, scroll, scroll;
   background-position: center, center, center, center top, center top;
 }
 
@@ -21,7 +21,7 @@
 #root > .min-h-screen.cyber-grid-bg.mage-ui-effects-shell > header {
   background: rgba(7, 12, 21, 0.72) !important;
   border-bottom-color: rgba(103, 232, 249, 0.19) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
   backdrop-filter: blur(22px) saturate(155%);
 }
 
@@ -35,7 +35,7 @@
   transform-style: preserve-3d;
   transform-origin: center center;
   transition: rotate 190ms cubic-bezier(0.2, 0.75, 0.25, 1), box-shadow 220ms ease, border-color 220ms ease;
-  will-change: rotate;
+  will-change: auto;
 }
 
 .mage-ui-tilt:hover,
@@ -53,6 +53,7 @@
 }
 
 #mage-ui-particles {
+  transition: opacity 140ms ease;
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -60,7 +61,7 @@
   z-index: 8;
   display: block;
   pointer-events: none;
-  opacity: 0.34;
+  opacity: 0.27;
   mix-blend-mode: screen;
 }
 
@@ -78,7 +79,7 @@
   }
 
   #mage-ui-particles {
-    opacity: 0.23;
+    opacity: 0.20;
   }
 
   .mage-ui-tilt:hover,
@@ -98,4 +99,17 @@
     rotate: none !important;
     will-change: auto !important;
   }
+}
+
+/* Scrolling gets priority. Pause decorative work so native page movement stays fluid. */
+html.sanan-motion-scrolling #mage-ui-particles {
+  opacity: 0 !important;
+}
+html.sanan-motion-scrolling .mage-ui-tilt,
+html.sanan-motion-scrolling .sanan-hd-card,
+html.sanan-motion-scrolling .sanan-hd-control {
+  transition: none !important;
+  rotate: none !important;
+  translate: none !important;
+  will-change: auto !important;
 }
