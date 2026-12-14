@@ -12,6 +12,14 @@
   if (/[?&]nopolish\b/.test(location.search)) return;
 
   var CSS = [
+    /* ---------- animated 360-degree neon viewport frame ---------- */
+    "@property --sanan-edge-angle{syntax:'<angle>';inherits:false;initial-value:0deg}",
+    "#sn-edge-orbit{position:fixed;inset:5px;z-index:2147482000;border:1px solid rgba(34,211,238,.24);border-radius:15px;pointer-events:none;box-shadow:inset 0 0 12px rgba(34,211,238,.025)}",
+    "#sn-edge-orbit::before{content:'\u0027\u0027;position:absolute;inset:-1px;border-radius:inherit;padding:1.4px;background:conic-gradient(from var(--sanan-edge-angle),transparent 0deg 324deg,rgba(34,211,238,.16) 330deg,rgba(34,211,238,.98) 340deg,rgba(167,139,250,.98) 349deg,rgba(52,211,153,.9) 356deg,transparent 360deg);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:drop-shadow(0 0 3px rgba(34,211,238,.72));animation:sanEdgeOrbit 8s linear infinite}",
+    "@keyframes sanEdgeOrbit{to{--sanan-edge-angle:360deg}}",
+    "@media(max-width:640px){#sn-edge-orbit{inset:3px;border-radius:11px}#sn-edge-orbit::before{padding:1.2px}}",
+    "@media(prefers-reduced-motion:reduce){#sn-edge-orbit::before{animation:none;opacity:.3}}",
+
     /* ---------- base ---------- */
     "html{scroll-behavior:smooth}",
     "body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;-webkit-tap-highlight-color:transparent}",
@@ -90,6 +98,11 @@
   setTimeout(hideSplash, 15000); // never trap anyone behind the loading screen
 
   function ready() {
+    /* Thin neon perimeter with a moving light that travels around the viewport. */
+    var edge = document.createElement("div");
+    edge.id = "sn-edge-orbit";
+    edge.setAttribute("aria-hidden", "true");
+    document.body.appendChild(edge);
     /* ---------- decorative layers ---------- */
     var aurora = document.createElement("div"); aurora.id = "sn-aurora"; aurora.setAttribute("aria-hidden", "true"); document.body.appendChild(aurora);
     var bar = document.createElement("div"); bar.id = "sn-progress"; bar.setAttribute("aria-hidden", "true"); document.body.appendChild(bar);
