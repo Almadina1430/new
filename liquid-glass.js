@@ -5,141 +5,36 @@
   try { enabled = localStorage.getItem(KEY) === "liquid-glass"; } catch (_) {}
   var style = document.createElement("style");
   style.id = "sanan-liquid-glass-styles";
-  style.textContent = String.raw`
-    html[data-sanan-theme="liquid-glass"] { color-scheme: light; }
-    html[data-sanan-theme="liquid-glass"] body {
-      color: #252321 !important;
-      background: #b9aa9b !important;
-      background-image:
-        radial-gradient(ellipse at 12% 8%, rgba(255,245,226,.88), transparent 38%),
-        radial-gradient(ellipse at 82% 18%, rgba(132,91,61,.34), transparent 34%),
-        radial-gradient(ellipse at 78% 88%, rgba(245,226,205,.72), transparent 42%),
-        linear-gradient(135deg,#c9b8a7,#968779 55%,#d8c8b7) !important;
-      background-attachment: fixed !important;
-    }
-    html[data-sanan-theme="liquid-glass"] #root > .min-h-screen,
-    html[data-sanan-theme="liquid-glass"] #root > div {
-      background: transparent !important;
-      background-image: none !important;
-      color: #282522 !important;
-    }
-    html[data-sanan-theme="liquid-glass"] #root header,
-    html[data-sanan-theme="liquid-glass"] #root footer,
-    html[data-sanan-theme="liquid-glass"] #root main .card-3d,
-    html[data-sanan-theme="liquid-glass"] #root main section,
-    html[data-sanan-theme="liquid-glass"] #root main [class*="rounded-"],
-    html[data-sanan-theme="liquid-glass"] #root [role="dialog"],
-    html[data-sanan-theme="liquid-glass"] #root [role="menu"],
-    html[data-sanan-theme="liquid-glass"] #root [class*="modal"],
-    html[data-sanan-theme="liquid-glass"] #root [class*="popover"] {
-      background-color: rgba(255,249,241,.48) !important;
-      background-image: linear-gradient(145deg,rgba(255,255,255,.48),rgba(242,231,218,.24)) !important;
-      border-color: rgba(255,255,255,.62) !important;
-      box-shadow: 0 12px 34px rgba(65,45,29,.13), inset 0 1px 0 rgba(255,255,255,.72) !important;
-      -webkit-backdrop-filter: blur(22px) saturate(155%) !important;
-      backdrop-filter: blur(22px) saturate(155%) !important;
-      color: #292521 !important;
-    }
-    html[data-sanan-theme="liquid-glass"] #root header {
-      background: rgba(245,235,224,.54) !important;
-      border-bottom: 1px solid rgba(255,255,255,.68) !important;
-    }
-    html[data-sanan-theme="liquid-glass"] #root main .card-3d:hover {
-      transform: translateY(-4px) !important;
-      box-shadow: 0 20px 42px rgba(65,45,29,.2), inset 0 1px 0 rgba(255,255,255,.8) !important;
-    }
-    html[data-sanan-theme="liquid-glass"] #root main [class*="bg-[#"],
-    html[data-sanan-theme="liquid-glass"] #root main [class*="bg-slate-"],
-    html[data-sanan-theme="liquid-glass"] #root main [class*="bg-gray-"],
-    html[data-sanan-theme="liquid-glass"] #root main [class*="bg-black"] {
-      background: rgba(255,250,244,.43) !important;
-    }
-    html[data-sanan-theme="liquid-glass"] #root [class*="text-white"],
-    html[data-sanan-theme="liquid-glass"] #root [class*="text-slate-100"],
-    html[data-sanan-theme="liquid-glass"] #root [class*="text-slate-200"],
-    html[data-sanan-theme="liquid-glass"] #root [class*="text-slate-300"],
-    html[data-sanan-theme="liquid-glass"] #root [class*="text-slate-400"],
-    html[data-sanan-theme="liquid-glass"] #root [class*="text-gray-"] {
-      color: #302a25 !important;
-    }
-    html[data-sanan-theme="liquid-glass"] #root [class*="border-slate-"],
-    html[data-sanan-theme="liquid-glass"] #root [class*="border-gray-"] {
-      border-color: rgba(255,255,255,.58) !important;
-    }
-    html[data-sanan-theme="liquid-glass"] #root input,
-    html[data-sanan-theme="liquid-glass"] #root textarea,
-    html[data-sanan-theme="liquid-glass"] #root select {
-      color: #292521 !important;
-      background: rgba(255,255,255,.54) !important;
-      border-color: rgba(120,99,80,.25) !important;
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
-    }
-    html[data-sanan-theme="liquid-glass"] #root input::placeholder,
-    html[data-sanan-theme="liquid-glass"] #root textarea::placeholder { color: #74685d !important; }
-    html[data-sanan-theme="liquid-glass"] #root button:not([class*="bg-gradient"]):not([class*="bg-cyan"]):not([class*="bg-emerald"]):not([class*="bg-purple"]) {
-      border-color: rgba(255,255,255,.52);
-    }
-    html[data-sanan-theme="liquid-glass"] #root table thead,
-    html[data-sanan-theme="liquid-glass"] #root th {
-      background: rgba(255,255,255,.46) !important;
-      color: #302a25 !important;
-    }
-    html[data-sanan-theme="liquid-glass"] #root tr { border-color: rgba(120,99,80,.18) !important; }
-    html[data-sanan-theme="liquid-glass"] #sn-aurora { opacity: .38; mix-blend-mode: soft-light; }
-    html[data-sanan-theme="liquid-glass"] #sn-edge-orbit .sn-edge-trail { stroke: rgba(255,255,255,.28); }
-    #sanan-theme-toggle {
-      position: fixed; right: 18px; bottom: 18px; z-index: 2147482500;
-      display: inline-flex; align-items: center; gap: 9px;
-      min-height: 46px; padding: 0 17px; border-radius: 999px;
-      border: 1px solid rgba(255,255,255,.28);
-      background: rgba(12,18,29,.88); color: #eafaff;
-      box-shadow: 0 8px 28px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.15);
-      -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-      font: 700 12px/1.2 system-ui,sans-serif; letter-spacing: .01em;
-      cursor: pointer; transition: transform .2s, box-shadow .2s, background .2s;
-    }
-    #sanan-theme-toggle:hover { transform: translateY(-3px); box-shadow: 0 12px 34px rgba(0,0,0,.32),0 0 20px rgba(103,232,249,.16); }
-    #sanan-theme-toggle .theme-icon { font-size: 17px; line-height: 1; }
-    html[data-sanan-theme="liquid-glass"] #sanan-theme-toggle {
-      color: #302820; background: rgba(255,248,238,.72);
-      border-color: rgba(255,255,255,.82);
-      box-shadow: 0 8px 26px rgba(75,53,35,.18), inset 0 1px 0 #fff;
-    }
-    @media(max-width:640px) {
-      #sanan-theme-toggle { right: 12px; bottom: 12px; min-height: 43px; padding: 0 14px; }
-    }
-    @media(prefers-reduced-motion:reduce) { #sanan-theme-toggle { transition:none; } }
-  `;
+  style.textContent = "\nhtml[data-sanan-theme=\"liquid-glass\"] {\n  color-scheme: light;\n  --lg-ink:#29241f; --lg-muted:#776b60;\n  --lg-glass:rgba(255,249,240,.48);\n  --lg-edge:rgba(255,255,255,.78);\n  --lg-shadow:0 18px 48px rgba(61,43,29,.14);\n}\nhtml[data-sanan-theme=\"liquid-glass\"] body {\n  color:var(--lg-ink)!important;\n  background:#b6a493!important;\n  background-image:\n    radial-gradient(ellipse at 12% 10%,rgba(255,247,232,.96),transparent 34%),\n    radial-gradient(ellipse at 86% 9%,rgba(137,91,59,.42),transparent 31%),\n    radial-gradient(ellipse at 75% 80%,rgba(255,230,204,.78),transparent 40%),\n    radial-gradient(ellipse at 13% 87%,rgba(123,91,68,.27),transparent 33%),\n    linear-gradient(135deg,#d8c8b7 0%,#a99786 48%,#d6c5b4 100%)!important;\n  background-attachment:fixed!important;\n  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] body:before {\n  content:\"\";position:fixed;inset:-8%;z-index:0;pointer-events:none;opacity:.8;filter:blur(38px);\n  background:\n    radial-gradient(ellipse at 24% 28%,rgba(255,255,255,.48),transparent 24%),\n    radial-gradient(ellipse at 74% 34%,rgba(91,61,42,.22),transparent 28%),\n    radial-gradient(ellipse at 54% 82%,rgba(255,246,229,.48),transparent 26%);\n}\nhtml[data-sanan-theme=\"liquid-glass\"] #root {position:relative;z-index:1;isolation:isolate}\nhtml[data-sanan-theme=\"liquid-glass\"] #root>.min-h-screen,\nhtml[data-sanan-theme=\"liquid-glass\"] #root>div.min-h-screen {\n  color:var(--lg-ink)!important;background:transparent!important;background-image:none!important;\n}\n\n/* Floating top bar and compact navigation panels */\nhtml[data-sanan-theme=\"liquid-glass\"] #root header {\n  background:rgba(242,231,218,.52)!important;\n  background-image:linear-gradient(120deg,rgba(255,255,255,.64),rgba(242,229,213,.30))!important;\n  border:1px solid rgba(255,255,255,.72)!important;border-top-color:rgba(255,255,255,.94)!important;\n  border-radius:0 0 24px 24px;\n  box-shadow:0 14px 42px rgba(58,40,27,.15),inset 0 1px 0 rgba(255,255,255,.88)!important;\n  -webkit-backdrop-filter:blur(34px) saturate(175%)!important;backdrop-filter:blur(34px) saturate(175%)!important;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] .sanan-header-nav,\nhtml[data-sanan-theme=\"liquid-glass\"] #root header>div.md\\:hidden {\n  background:rgba(255,250,243,.48)!important;border:1px solid rgba(255,255,255,.78)!important;\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 24px rgba(70,50,34,.09)!important;\n  -webkit-backdrop-filter:blur(25px) saturate(160%)!important;backdrop-filter:blur(25px) saturate(160%)!important;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] .sanan-header-nav>button {border-radius:13px!important}\nhtml[data-sanan-theme=\"liquid-glass\"] .sanan-header-nav>button[class*=\"bg-cyan\"],\nhtml[data-sanan-theme=\"liquid-glass\"] .sanan-header-nav>button[class*=\"bg-purple\"],\nhtml[data-sanan-theme=\"liquid-glass\"] .sanan-header-nav>button[class*=\"bg-emerald\"],\nhtml[data-sanan-theme=\"liquid-glass\"] .sanan-header-nav>button[class*=\"bg-blue\"] {\n  color:#244d49!important;background:rgba(255,255,255,.72)!important;\n  border:1px solid rgba(255,255,255,.94)!important;\n  box-shadow:0 5px 16px rgba(72,51,35,.11),inset 0 1px 0 #fff!important;\n}\n\n/* App cards, content tiles, panels, popovers and dialogs */\nhtml[data-sanan-theme=\"liquid-glass\"] #root main .card-3d,\nhtml[data-sanan-theme=\"liquid-glass\"] #root main div[class*=\"p-\"][class*=\"rounded-\"][class*=\"bg-\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root main section[class*=\"rounded-\"][class*=\"bg-\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root main article[class*=\"rounded-\"][class*=\"bg-\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root main aside[class*=\"rounded-\"][class*=\"bg-\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [role=\"dialog\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [role=\"menu\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"modal\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"popover\"] {\n  background-color:rgba(255,249,240,.50)!important;\n  background-image:linear-gradient(145deg,rgba(255,255,255,.68) 0%,rgba(255,249,240,.39) 48%,rgba(232,215,196,.29) 100%)!important;\n  border-color:rgba(255,255,255,.78)!important;border-top-color:rgba(255,255,255,.96)!important;\n  box-shadow:var(--lg-shadow),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.2)!important;\n  -webkit-backdrop-filter:blur(29px) saturate(165%)!important;backdrop-filter:blur(29px) saturate(165%)!important;\n  color:var(--lg-ink)!important;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] #root main .card-3d {\n  position:relative;overflow:hidden;border-radius:22px!important;\n  transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease,border-color .28s ease!important;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] #root main .card-3d:before {\n  content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;\n  background:linear-gradient(125deg,rgba(255,255,255,.38),transparent 34%,transparent 72%,rgba(255,255,255,.14));\n}\nhtml[data-sanan-theme=\"liquid-glass\"] #root main .card-3d>* {position:relative;z-index:1}\nhtml[data-sanan-theme=\"liquid-glass\"] #root main .card-3d:hover {\n  transform:translateY(-4px)!important;\n  box-shadow:0 25px 58px rgba(62,43,28,.20),inset 0 1px 0 rgba(255,255,255,.96)!important;\n}\n\n/* Warm contrast and unified typography */\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-white\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-slate-100\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-slate-200\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-slate-300\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-gray-100\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-gray-200\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-gray-300\"] {color:#302820!important}\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-slate-400\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-slate-500\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-gray-400\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-gray-500\"] {color:#76695d!important}\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-cyan-\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-teal-\"] {color:#286f68!important}\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-emerald-\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-green-\"] {color:#28775b!important}\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-purple-\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-violet-\"] {color:#756096!important}\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"text-blue-\"] {color:#426c91!important}\n\n/* Frosted search, form and select controls */\nhtml[data-sanan-theme=\"liquid-glass\"] #root input,\nhtml[data-sanan-theme=\"liquid-glass\"] #root textarea,\nhtml[data-sanan-theme=\"liquid-glass\"] #root select {\n  color:#302820!important;background:rgba(255,252,247,.66)!important;\n  border:1px solid rgba(255,255,255,.88)!important;border-bottom-color:rgba(135,105,79,.24)!important;\n  border-radius:13px!important;box-shadow:inset 0 1px 3px rgba(85,59,38,.07),0 4px 16px rgba(72,52,35,.06)!important;\n  -webkit-backdrop-filter:blur(19px)!important;backdrop-filter:blur(19px)!important;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] #root input::placeholder,\nhtml[data-sanan-theme=\"liquid-glass\"] #root textarea::placeholder {color:#8b7c6d!important}\nhtml[data-sanan-theme=\"liquid-glass\"] #root input:focus,\nhtml[data-sanan-theme=\"liquid-glass\"] #root textarea:focus,\nhtml[data-sanan-theme=\"liquid-glass\"] #root select:focus {\n  border-color:rgba(56,126,117,.65)!important;box-shadow:0 0 0 3px rgba(56,126,117,.14)!important;\n}\n\n/* Raised glass buttons, with primary action colors retained */\nhtml[data-sanan-theme=\"liquid-glass\"] #root button:not([class*=\"bg-gradient-to-r\"]):not([class*=\"bg-gradient-to-br\"]):not([class*=\"bg-emerald-400\"]):not([class*=\"bg-cyan-500\"]) {\n  border-color:rgba(255,255,255,.66);\n  transition:transform .2s ease,box-shadow .2s ease,background .2s ease;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] #root button:not([class*=\"bg-gradient-to-r\"]):not([class*=\"bg-gradient-to-br\"]):hover {\n  background-color:rgba(255,255,255,.56)!important;\n  box-shadow:0 8px 22px rgba(70,48,31,.12),inset 0 1px 0 rgba(255,255,255,.88)!important;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] #root button[class*=\"bg-gradient-to-r\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root button[class*=\"bg-gradient-to-br\"] {\n  filter:saturate(.82);box-shadow:0 9px 24px rgba(68,48,32,.15),inset 0 1px 0 rgba(255,255,255,.48)!important;\n}\n\n/* Creator feature, tables, footer, notifications and floating shortcuts */\nhtml[data-sanan-theme=\"liquid-glass\"] #root section[aria-label=\"Website creator\"]>div {\n  background:linear-gradient(145deg,rgba(255,255,255,.70),rgba(245,232,216,.40))!important;\n  border-color:rgba(255,255,255,.84)!important;\n  box-shadow:0 26px 68px rgba(62,43,28,.17),inset 0 1px 0 rgba(255,255,255,.96)!important;\n  -webkit-backdrop-filter:blur(30px) saturate(165%)!important;backdrop-filter:blur(30px) saturate(165%)!important;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] #root section[aria-label=\"Website creator\"] [style*=\"color:#f1f5f9\"],\nhtml[data-sanan-theme=\"liquid-glass\"] #root section[aria-label=\"Website creator\"] [style*=\"color: #f1f5f9\"] {color:#302820!important}\nhtml[data-sanan-theme=\"liquid-glass\"] #root footer {\n  color:#67594d!important;background:rgba(245,235,223,.52)!important;\n  border-top:1px solid rgba(255,255,255,.76)!important;\n  -webkit-backdrop-filter:blur(26px)!important;backdrop-filter:blur(26px)!important;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] #root table thead,\nhtml[data-sanan-theme=\"liquid-glass\"] #root table th {color:#302820!important;background:rgba(255,255,255,.60)!important}\nhtml[data-sanan-theme=\"liquid-glass\"] #root table td,\nhtml[data-sanan-theme=\"liquid-glass\"] #root table tr {border-color:rgba(130,101,77,.2)!important}\nhtml[data-sanan-theme=\"liquid-glass\"] #sf-launcher,\nhtml[data-sanan-theme=\"liquid-glass\"] #sanan-muslim-archives-launcher,\nhtml[data-sanan-theme=\"liquid-glass\"] #sanan-resources-launcher,\nhtml[data-sanan-theme=\"liquid-glass\"] #sn-top {\n  background:rgba(255,250,243,.72)!important;color:#315e59!important;\n  border:1px solid rgba(255,255,255,.9)!important;\n  box-shadow:0 10px 32px rgba(64,45,29,.18),inset 0 1px 0 #fff!important;\n  -webkit-backdrop-filter:blur(26px) saturate(165%)!important;backdrop-filter:blur(26px) saturate(165%)!important;\n}\nhtml[data-sanan-theme=\"liquid-glass\"] #root .animate-fade-in.fixed,\nhtml[data-sanan-theme=\"liquid-glass\"] #root [class*=\"toast\"] {\n  color:#302820!important;background:rgba(255,250,243,.84)!important;\n  border:1px solid rgba(255,255,255,.92)!important;box-shadow:0 16px 42px rgba(60,42,28,.18)!important;\n  -webkit-backdrop-filter:blur(26px)!important;backdrop-filter:blur(26px)!important;\n}\n#sanan-theme-toggle {\n  position:fixed;right:18px;bottom:18px;z-index:2147482500;\n  display:inline-flex;align-items:center;justify-content:center;gap:9px;\n  min-height:49px;padding:0 19px;border-radius:999px;\n  border:1px solid rgba(255,255,255,.78);background:rgba(22,27,32,.86);color:#f8f5ef;\n  box-shadow:0 12px 36px rgba(40,29,20,.26),inset 0 1px 0 rgba(255,255,255,.27);\n  -webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);\n  font:700 12px/1.2 system-ui,sans-serif;letter-spacing:.01em;cursor:pointer;\n  transition:transform .22s ease,box-shadow .22s ease,background .22s ease;\n}\n#sanan-theme-toggle:hover {transform:translateY(-3px);box-shadow:0 16px 44px rgba(40,29,20,.3),0 0 24px rgba(255,255,255,.24)}\n#sanan-theme-toggle .theme-icon {font-size:18px;line-height:1}\nhtml[data-sanan-theme=\"liquid-glass\"] #sanan-theme-toggle {\n  color:#302820;background:rgba(255,250,243,.86);border-color:rgba(255,255,255,.96);\n  box-shadow:0 12px 36px rgba(66,46,30,.2),inset 0 1px 0 #fff;\n}\n@media(max-width:640px) {\n  #sanan-theme-toggle {right:12px;bottom:12px;min-height:45px;padding:0 15px}\n  html[data-sanan-theme=\"liquid-glass\"] #root header {border-radius:0 0 18px 18px}\n}\n@media(prefers-reduced-motion:reduce) {\n  #sanan-theme-toggle {transition:none}\n  html[data-sanan-theme=\"liquid-glass\"] #root main .card-3d {transition:none!important}\n}";
   document.head.appendChild(style);
   function apply() {
     if (enabled) document.documentElement.setAttribute("data-sanan-theme", "liquid-glass");
     else document.documentElement.removeAttribute("data-sanan-theme");
-    var btn = document.getElementById("sanan-theme-toggle");
-    if (btn) {
-      btn.innerHTML = enabled
-        ? '<span class="theme-icon" aria-hidden="true">◐</span><span>Use Original Look</span>'
-        : '<span class="theme-icon" aria-hidden="true">◈</span><span>Change to Liquid Glass</span>';
-      btn.setAttribute("aria-pressed", enabled ? "true" : "false");
-      btn.setAttribute("aria-label", enabled ? "Switch to the original website appearance" : "Change the website appearance to Liquid Glass");
-    }
+    var button = document.getElementById("sanan-theme-toggle");
+    if (!button) return;
+    button.innerHTML = enabled
+      ? '<span class="theme-icon" aria-hidden="true">◐</span><span>Use Original Look</span>'
+      : '<span class="theme-icon" aria-hidden="true">◈</span><span>Change to Liquid Glass</span>';
+    button.setAttribute("aria-pressed", enabled ? "true" : "false");
+    button.setAttribute("aria-label", enabled ? "Switch to the original website appearance" : "Change the website appearance to Liquid Glass");
   }
   function mount() {
     if (document.getElementById("sanan-theme-toggle")) return;
-    var btn = document.createElement("button");
-    btn.id = "sanan-theme-toggle";
-    btn.type = "button";
-    btn.addEventListener("click", function () {
+    var button = document.createElement("button");
+    button.id = "sanan-theme-toggle";
+    button.type = "button";
+    button.addEventListener("click", function () {
       enabled = !enabled;
       try { localStorage.setItem(KEY, enabled ? "liquid-glass" : "original"); } catch (_) {}
       apply();
     });
-    document.body.appendChild(btn);
+    document.body.appendChild(button);
     apply();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
   else mount();
-  new MutationObserver(function () { if (!document.getElementById("sanan-theme-toggle")) mount(); })
-    .observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(function () {
+    if (!document.getElementById("sanan-theme-toggle")) mount();
+  }).observe(document.documentElement, { childList: true, subtree: true });
   apply();
 })();
