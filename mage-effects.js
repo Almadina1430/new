@@ -1,224 +1,225 @@
-/* SANAN HYPERDEPTH ENGINE
-   Bespoke interactive 3D presentation for the existing SANAN EDU HUB.
-   No framework replacement, no data writes, no authentication changes. */
+/* SANAN EDU HUB: lightweight Mage UI inspired interactions.
+   Framework-free enhancement for the existing React-rendered site.
+   It deliberately leaves application state and event handlers untouched. */
 (function () {
   "use strict";
 
-  if (window.__SANAN_HYPERDEPTH_ENGINE__) return;
-  window.__SANAN_HYPERDEPTH_ENGINE__ = true;
-
-  var root = document.getElementById("root");
-  if (!root) return;
+  if (window.__SANAN_MAGE_UI_EFFECTS__) return;
+  window.__SANAN_MAGE_UI_EFFECTS__ = true;
 
   var reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var finePointer = !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+  var root = document.getElementById("root");
+  var canvas = null;
+  var context = null;
+  var particles = [];
+  var width = 0;
+  var height = 0;
+  var frame = 0;
+  var lastFrame = 0;
   var scanTimer = 0;
+  var activeShell = null;
   var pointerFrame = 0;
-  var lastPointer = null;
-  var shell = null;
-
-  var cardSelector = [
-    "#root main .card-3d",
-    "#root main [class*='rounded-2xl'][class*='border']",
-    "#root main [class*='rounded-3xl'][class*='border']",
-    "#root main [class*='rounded-xl'][class*='border']",
-    "#root .fixed.inset-0 > div[class*='rounded-2xl']",
-    "#root .fixed.inset-0 > div[class*='rounded-3xl']"
-  ].join(",");
+  var latestPointer = null;
 
   function getShell() {
-    return root.querySelector(":scope > .min-h-screen.cyber-grid-bg") ||
-      root.querySelector(".min-h-screen.cyber-grid-bg");
+    return document.querySelector("#root > .min-h-screen.cyber-grid-bg");
   }
 
-  function updateAmbientPointer(event) {
-    if (!shell || !event || event.pointerType === "touch") return;
-    lastPointer = { x: event.clientX, y: event.clientY };
+  function setPointerGlow(event) {
+    if (!activeShell || !event || event.pointerType === "touch") return;
+    latestPointer = { x: event.clientX, y: event.clientY };
     if (pointerFrame) return;
-
     pointerFrame = window.requestAnimationFrame(function () {
       pointerFrame = 0;
-      if (!shell || !lastPointer) return;
-      shell.style.setProperty("--sanan-hd-pointer-x", lastPointer.x + "px");
-      shell.style.setProperty("--sanan-hd-pointer-y", lastPointer.y + "px");
+      if (!latestPointer || !activeShell) return;
+      activeShell.style.setProperty("--mage-pointer-x", latestPointer.x + "px");
+      activeShell.style.setProperty("--mage-pointer-y", latestPointer.y + "px");
     });
   }
 
-  function rotateCard(card, event) {
-    if (!finePointer || reducedMotion || !event || event.pointerType === "touch") return;
-    var rect = card.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+  function resizeCanvas() {
+    if (!canvas || !context) return;
+    var ratio = Math.min(window.devicePixelRatio || 1, 1.4);
+    width = Math.max(1, window.innerWidth);
+    height = Math.max(1, window.innerHeight);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
-    var nx = ((event.clientX - rect.left) / rect.width) - 0.5;
-    var ny = ((event.clientY - rect.top) / rect.height) - 0.5;
-    var rx = -ny * 7.2;
-    var ry = nx * 7.2;
-    var angle = Math.sqrt(rx * rx + ry * ry);
+    var count = Math.min(58, Math.max(20, Math.round((width * height) / 32000)));
+    particles = [];
+    for (var i = 0; i < count; i += 1) {
+      particles.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.22,
+        vy: (Math.random() - 0.5) * 0.18,
+        radius: 0.6 + Math.random() * 1.25,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
 
-    card.style.setProperty("--sanan-hd-x", ((nx + 0.5) * 100).toFixed(1) + "%");
-    card.style.setProperty("--sanan-hd-y", ((ny + 0.5) * 100).toFixed(1) + "%");
-
-    if (angle < 0.12) {
-      card.style.rotate = "none";
+  function drawParticles(timestamp) {
+    if (!context || !canvas || reducedMotion || document.hidden) {
+      frame = 0;
       return;
     }
 
-    /* Use the independent CSS rotate property so existing React transforms survive. */
-    card.style.rotate =
-      (ry / angle).toFixed(4) + " " +
-      (rx / angle).toFixed(4) + " 0 " +
-      Math.min(7.2, angle).toFixed(2) + "deg";
-  }
-
-  function resetCard(card) {
-    card.style.rotate = "none";
-    card.style.setProperty("--sanan-hd-x", "50%");
-    card.style.setProperty("--sanan-hd-y", "30%");
-  }
-
-  function shouldSkipCard(card) {
-    if (!card || card.dataset.sananHdReady === "1") return true;
-    if (card.closest(".sanan-hd-card")) return true;
-    if (card.closest("form, [role='dialog'] form, .sanan-header-inner")) return true;
-    if (card.querySelector("input, textarea, select, video, iframe, canvas")) return true;
-    if (card.classList.contains("absolute") || card.classList.contains("fixed")) return true;
-
-    var rect = card.getBoundingClientRect();
-    if (rect.width < 205 || rect.height < 105) return true;
-    if (rect.width > Math.max(window.innerWidth * 1.02, 1100)) return true;
-    if (rect.height > Math.max(window.innerHeight * 1.2, 900)) return true;
-    return false;
-  }
-
-  function addDepthLayers(card) {
-    var nodes = card.querySelectorAll("h1, h2, h3, h4, img, svg, .text-2xl, .text-3xl");
-    var count = 0;
-
-    for (var i = 0; i < nodes.length && count < 12; i += 1) {
-      var node = nodes[i];
-      if (node.closest("button, a, input, textarea, select")) continue;
-      if (node.dataset.sananHdLayer === "1") continue;
-
-      var depth = node.tagName === "IMG" ? 22 : (node.tagName === "SVG" ? 17 : 12);
-      node.dataset.sananHdLayer = "1";
-      node.classList.add("sanan-hd-depth");
-      node.style.setProperty("--sanan-hd-z", depth + "px");
-      if (node.tagName === "IMG") node.classList.add("sanan-hd-depth-image");
-      count += 1;
+    if (timestamp - lastFrame < 32) {
+      frame = window.requestAnimationFrame(drawParticles);
+      return;
     }
+    lastFrame = timestamp;
+    context.clearRect(0, 0, width, height);
+
+    for (var i = 0; i < particles.length; i += 1) {
+      var p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.phase += 0.012;
+
+      if (p.x < -8) p.x = width + 8;
+      if (p.x > width + 8) p.x = -8;
+      if (p.y < -8) p.y = height + 8;
+      if (p.y > height + 8) p.y = -8;
+
+      var alpha = 0.22 + (Math.sin(p.phase) + 1) * 0.13;
+      context.beginPath();
+      context.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      context.fillStyle = "rgba(103, 232, 249, " + alpha.toFixed(3) + ")";
+      context.fill();
+
+      for (var j = i + 1; j < particles.length; j += 1) {
+        var q = particles[j];
+        var dx = p.x - q.x;
+        var dy = p.y - q.y;
+        var distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance < 112) {
+          context.beginPath();
+          context.moveTo(p.x, p.y);
+          context.lineTo(q.x, q.y);
+          context.strokeStyle = "rgba(45, 212, 191, " + ((1 - distance / 112) * 0.075).toFixed(3) + ")";
+          context.lineWidth = 0.65;
+          context.stroke();
+        }
+      }
+    }
+
+    frame = window.requestAnimationFrame(drawParticles);
   }
 
-  function enhanceCard(card) {
-    if (shouldSkipCard(card)) return;
-    card.dataset.sananHdReady = "1";
-    card.classList.add("sanan-hd-card");
-    if (card.parentElement) card.parentElement.classList.add("sanan-hd-stage");
-    addDepthLayers(card);
+  function startParticleLayer() {
+    if (reducedMotion || canvas || !document.body) return;
+    canvas = document.createElement("canvas");
+    canvas.id = "mage-ui-particles";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.setAttribute("role", "presentation");
+    document.body.appendChild(canvas);
+    context = canvas.getContext("2d", { alpha: true });
+    if (!context) {
+      canvas.remove();
+      canvas = null;
+      return;
+    }
+    resizeCanvas();
+    frame = window.requestAnimationFrame(drawParticles);
+    window.addEventListener("resize", resizeCanvas, { passive: true });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        if (frame) window.cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (!frame && !reducedMotion) {
+        lastFrame = 0;
+        frame = window.requestAnimationFrame(drawParticles);
+      }
+    });
+  }
 
-    if (!finePointer || reducedMotion) return;
+  function tiltCard(card) {
+    if (!finePointer || card.dataset.mageTiltReady === "1") return;
+    card.dataset.mageTiltReady = "1";
+    card.classList.add("mage-ui-tilt");
+    if (card.parentElement && !/perspective-/.test(card.parentElement.className || "")) {
+      card.parentElement.classList.add("mage-ui-tilt-stage");
+    }
+
     card.addEventListener("pointermove", function (event) {
-      rotateCard(card, event);
+      if (event.pointerType === "touch") return;
+      var rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      var nx = (event.clientX - rect.left) / rect.width - 0.5;
+      var ny = (event.clientY - rect.top) / rect.height - 0.5;
+      var rx = -ny * 5.2;
+      var ry = nx * 5.2;
+      var angle = Math.sqrt(rx * rx + ry * ry);
+
+      if (angle < 0.15) {
+        card.style.rotate = "none";
+        return;
+      }
+
+      card.style.rotate = (ry / angle).toFixed(4) + " " + (rx / angle).toFixed(4) + " 0 " + angle.toFixed(2) + "deg";
     }, { passive: true });
 
     card.addEventListener("pointerleave", function () {
-      resetCard(card);
+      card.style.rotate = "none";
     }, { passive: true });
-
     card.addEventListener("blur", function () {
-      resetCard(card);
+      card.style.rotate = "none";
     }, true);
   }
 
-  function shouldSkipControl(control) {
-    if (!control || control.dataset.sananHdControl === "1") return true;
-    if (control.matches("[disabled], [aria-disabled='true']")) return true;
-    var rect = control.getBoundingClientRect();
-    return rect.width < 22 || rect.height < 18;
-  }
+  function enhanceCards(shell) {
+    if (!finePointer) return;
+    var selector = "main div[class*='rounded-2xl'][class*='border'], main div[class*='rounded-3xl'][class*='border'], main a[class*='rounded-2xl'][class*='border'], main article[class*='rounded-2xl'][class*='border']";
+    var candidates = shell.querySelectorAll(selector);
+    var enhanced = 0;
 
-  function enhanceControl(control) {
-    if (shouldSkipControl(control)) return;
-    control.dataset.sananHdControl = "1";
-    control.classList.add("sanan-hd-control");
+    for (var i = 0; i < candidates.length && enhanced < 18; i += 1) {
+      var card = candidates[i];
+      if (card.dataset.mageTiltReady === "1") continue;
+      if (card.closest(".fixed, [role='dialog'], form, .sanan-header-inner")) continue;
+      if (card.querySelector("input, textarea, select, video, iframe")) continue;
+      var rect = card.getBoundingClientRect();
+      if (rect.width < 210 || rect.width > 820 || rect.height < 112 || rect.height > 620) continue;
+      if (card.classList.contains("absolute") || card.classList.contains("fixed")) continue;
+      if (card.closest(".mage-ui-tilt")) continue;
 
-    if (!finePointer || reducedMotion) return;
-    control.addEventListener("pointermove", function (event) {
-      if (event.pointerType === "touch") return;
-      var rect = control.getBoundingClientRect();
-      var dx = ((event.clientX - rect.left) / rect.width - 0.5) * 7;
-      var dy = ((event.clientY - rect.top) / rect.height - 0.5) * 7;
-      control.style.translate = dx.toFixed(1) + "px " + dy.toFixed(1) + "px";
-    }, { passive: true });
+      tiltCard(card);
+      enhanced += 1;
+    }
 
-    control.addEventListener("pointerleave", function () {
-      control.style.translate = "none";
-    }, { passive: true });
-
-    control.addEventListener("blur", function () {
-      control.style.translate = "none";
-    }, true);
-  }
-
-  function enhanceBrand(shellNode) {
-    var brand = shellNode.querySelector("header .sanan-header-inner > div:first-child");
-    if (brand && brand.dataset.sananHdBrand !== "1") {
-      brand.dataset.sananHdBrand = "1";
-      brand.classList.add("sanan-hd-brand");
-      if (finePointer && !reducedMotion) {
-        brand.addEventListener("pointermove", function (event) {
-          if (event.pointerType === "touch") return;
-          var rect = brand.getBoundingClientRect();
-          var nx = (event.clientX - rect.left) / rect.width - 0.5;
-          var ny = (event.clientY - rect.top) / rect.height - 0.5;
-          brand.style.rotate = (-ny * 3).toFixed(2) + "deg";
-        }, { passive: true });
-        brand.addEventListener("pointerleave", function () {
-          brand.style.rotate = "none";
-        }, { passive: true });
-      }
+    var buttons = shell.querySelectorAll("button.btn-3d, a.btn-3d, button.sanan-add-video-btn");
+    for (var j = 0; j < buttons.length && j < 14; j += 1) {
+      buttons[j].classList.add("mage-ui-glow");
     }
   }
 
   function install() {
-    shell = getShell();
+    var shell = getShell();
     if (!shell) return;
+    activeShell = shell;
+    shell.classList.add("mage-ui-effects-shell");
 
-    if (shell.dataset.sananHdShell !== "1") {
-      shell.dataset.sananHdShell = "1";
-      shell.addEventListener("pointermove", updateAmbientPointer, { passive: true });
+    if (!shell.dataset.magePointerReady) {
+      shell.dataset.magePointerReady = "1";
+      window.addEventListener("pointermove", setPointerGlow, { passive: true });
     }
 
-    enhanceBrand(shell);
-
-    var cards = shell.querySelectorAll(cardSelector);
-    var newCards = 0;
-    for (var i = 0; i < cards.length && newCards < 42; i += 1) {
-      if (cards[i].dataset.sananHdReady === "1") continue;
-      enhanceCard(cards[i]);
-      if (cards[i].dataset.sananHdReady === "1") newCards += 1;
-    }
-
-    var controls = shell.querySelectorAll("button, a[href], [role='button']");
-    for (var j = 0; j < controls.length && j < 180; j += 1) {
-      enhanceControl(controls[j]);
-    }
-
-    var navItems = shell.querySelectorAll("header .sanan-header-nav > button, header .sanan-header-actions > button");
-    for (var k = 0; k < navItems.length; k += 1) {
-      enhanceControl(navItems[k]);
-    }
+    startParticleLayer();
+    enhanceCards(shell);
   }
 
   function scheduleInstall() {
     window.clearTimeout(scanTimer);
-    scanTimer = window.setTimeout(install, 170);
+    scanTimer = window.setTimeout(install, 140);
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", scheduleInstall, { once: true });
-  } else {
-    scheduleInstall();
-  }
+  if (!root) return;
+  scheduleInstall();
 
   var observer = new MutationObserver(function () {
     scheduleInstall();
@@ -226,5 +227,5 @@
   observer.observe(root, { childList: true, subtree: true });
 
   window.addEventListener("pageshow", scheduleInstall, { passive: true });
-  window.addEventListener("resize", scheduleInstall, { passive: true });
+  window.addEventListener("load", scheduleInstall, { once: true });
 })();

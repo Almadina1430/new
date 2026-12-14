@@ -1,0 +1,237 @@
+/* SANAN HYPERDEPTH ENGINE
+   Custom, dependency-free 3D interaction layer for SANAN EDU HUB.
+   Presentation-only. Existing application behavior and data remain untouched. */
+
+#root > .min-h-screen.cyber-grid-bg {
+  --sanan-hd-pointer-x: 50%;
+  --sanan-hd-pointer-y: 18%;
+  position: relative;
+  background-image:
+    radial-gradient(620px circle at var(--sanan-hd-pointer-x) var(--sanan-hd-pointer-y), rgba(34, 211, 238, .12), transparent 69%),
+    radial-gradient(520px circle at 88% 16%, rgba(16, 185, 129, .09), transparent 70%),
+    radial-gradient(520px circle at 8% 76%, rgba(99, 102, 241, .075), transparent 72%),
+    linear-gradient(rgba(103, 232, 249, .028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(103, 232, 249, .028) 1px, transparent 1px) !important;
+  background-size: auto, auto, auto, 54px 54px, 54px 54px !important;
+}
+
+/* Ambient aurora and perspective grid are isolated behind the interface. */
+#root > .min-h-screen.cyber-grid-bg::before,
+#root > .min-h-screen.cyber-grid-bg::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: min(100vh, 900px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#root > .min-h-screen.cyber-grid-bg::before {
+  background:
+    radial-gradient(ellipse at 22% 22%, rgba(6, 182, 212, .17), transparent 28%),
+    radial-gradient(ellipse at 76% 30%, rgba(16, 185, 129, .12), transparent 26%),
+    radial-gradient(ellipse at 52% 82%, rgba(99, 102, 241, .11), transparent 32%);
+  filter: blur(34px);
+  opacity: .36;
+  animation: sananHdAurora 24s ease-in-out infinite alternate;
+}
+
+#root > .min-h-screen.cyber-grid-bg::after {
+  top: 28%;
+  height: 72vh;
+  background-image:
+    linear-gradient(rgba(34, 211, 238, .10) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, .10) 1px, transparent 1px);
+  background-size: 58px 58px;
+  transform: perspective(900px) rotateX(63deg) translate3d(0, 4%, -90px) scale(1.35);
+  transform-origin: center top;
+  opacity: .075;
+  mask-image: linear-gradient(to bottom, transparent, #000 24%, #000 70%, transparent);
+  animation: sananHdFloor 34s linear infinite;
+}
+
+@keyframes sananHdAurora {
+  0% { transform: translate3d(-1.2%, -1%, 0) scale(1); }
+  50% { transform: translate3d(1.1%, 1.4%, 0) scale(1.045); }
+  100% { transform: translate3d(-.5%, 1.8%, 0) scale(1.02); }
+}
+
+@keyframes sananHdFloor {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 116px, 116px 0; }
+}
+
+.sanan-hd-stage {
+  perspective: 1450px;
+  perspective-origin: 50% 42%;
+  transform-style: preserve-3d;
+}
+
+.sanan-hd-card {
+  --sanan-hd-x: 50%;
+  --sanan-hd-y: 30%;
+  position: relative;
+  transform-style: preserve-3d;
+  transform-origin: center center;
+  backface-visibility: hidden;
+  transition:
+    rotate 260ms cubic-bezier(.18, .72, .22, 1),
+    box-shadow 260ms ease,
+    border-color 260ms ease,
+    filter 260ms ease;
+  will-change: rotate;
+}
+
+.sanan-hd-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(420px circle at var(--sanan-hd-x) var(--sanan-hd-y),
+      rgba(103, 232, 249, .16), rgba(45, 212, 191, .055) 35%, transparent 72%);
+  mix-blend-mode: screen;
+  transition: opacity 220ms ease;
+}
+
+.sanan-hd-card:hover::after,
+.sanan-hd-card:focus-within::after {
+  opacity: 1;
+}
+
+.sanan-hd-card:hover,
+.sanan-hd-card:focus-within {
+  border-color: rgba(103, 232, 249, .33);
+  box-shadow:
+    0 24px 54px rgba(0, 0, 0, .31),
+    0 0 26px rgba(34, 211, 238, .105),
+    inset 0 1px 0 rgba(255, 255, 255, .075);
+}
+
+.sanan-hd-depth {
+  transform-style: preserve-3d;
+  transition:
+    translate 260ms cubic-bezier(.18, .72, .22, 1),
+    filter 260ms ease;
+}
+
+.sanan-hd-card:hover .sanan-hd-depth,
+.sanan-hd-card:focus-within .sanan-hd-depth {
+  translate: 0 0 var(--sanan-hd-z, 12px);
+}
+
+.sanan-hd-depth-image {
+  filter: saturate(1.04);
+}
+
+.sanan-hd-card:hover .sanan-hd-depth-image {
+  filter: saturate(1.16) brightness(1.07);
+}
+
+.sanan-hd-control {
+  transform-style: preserve-3d;
+  transition:
+    translate 190ms cubic-bezier(.2, .75, .25, 1),
+    scale 190ms ease,
+    filter 190ms ease,
+    box-shadow 190ms ease;
+  will-change: translate;
+}
+
+.sanan-hd-control:hover,
+.sanan-hd-control:focus-visible {
+  filter: drop-shadow(0 5px 12px rgba(34, 211, 238, .15));
+}
+
+.sanan-hd-control:active {
+  scale: .965;
+}
+
+.sanan-hd-control svg {
+  transition: translate 190ms ease, filter 190ms ease;
+}
+
+.sanan-hd-control:hover svg {
+  translate: 0 -1px 5px;
+  filter: drop-shadow(0 0 5px rgba(103, 232, 249, .35));
+}
+
+#root main .perspective-1500 {
+  perspective: 1500px;
+  transform-style: preserve-3d;
+}
+
+#root main .animate-3d-modal {
+  transform-style: preserve-3d;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .sanan-hd-card {
+    rotate: none !important;
+    will-change: auto;
+  }
+
+  .sanan-hd-control {
+    translate: none !important;
+    will-change: auto;
+  }
+
+  .sanan-hd-card::after {
+    display: none;
+  }
+
+  #root > .min-h-screen.cyber-grid-bg::after {
+    animation: none;
+  }
+}
+
+@media (max-width: 700px) {
+  #root > .min-h-screen.cyber-grid-bg {
+    background-size: auto, auto, auto, 42px 42px, 42px 42px !important;
+  }
+
+  #root > .min-h-screen.cyber-grid-bg::before {
+    opacity: .25;
+  }
+
+  #root > .min-h-screen.cyber-grid-bg::after {
+    opacity: .04;
+    top: 34%;
+  }
+
+  .sanan-hd-card:hover,
+  .sanan-hd-card:focus-within {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .2);
+  }
+
+  .sanan-hd-card:hover .sanan-hd-depth,
+  .sanan-hd-card:focus-within .sanan-hd-depth {
+    translate: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root > .min-h-screen.cyber-grid-bg::before,
+  #root > .min-h-screen.cyber-grid-bg::after {
+    animation: none !important;
+  }
+
+  .sanan-hd-card,
+  .sanan-hd-depth,
+  .sanan-hd-control,
+  .sanan-hd-control svg {
+    transition: none !important;
+    rotate: none !important;
+    translate: none !important;
+    will-change: auto !important;
+  }
+
+  .sanan-hd-card::after {
+    display: none !important;
+  }
+}
