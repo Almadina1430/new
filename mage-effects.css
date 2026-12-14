@@ -1,101 +1,253 @@
-/* SANAN EDU HUB: isolated Mage UI inspired visual enhancement.
-   Effects only. This file does not alter app data, navigation, or authentication. */
+/* SANAN HYPERDEPTH ENGINE
+   A custom, dependency-free 3D interaction layer for SANAN EDU HUB.
+   All effects are presentation-only and respect the existing application UI. */
 
-#root > .min-h-screen.cyber-grid-bg.mage-ui-effects-shell {
-  --mage-pointer-x: 50%;
-  --mage-pointer-y: 14%;
-  position: relative;
-  background-color: #07090e !important;
+#root > .min-h-screen.cyber-grid-bg {
+  --sanan-hd-pointer-x: 50%;
+  --sanan-hd-pointer-y: 18%;
+  perspective: 1800px;
+  transform-style: preserve-3d;
   background-image:
-    radial-gradient(560px circle at var(--mage-pointer-x) var(--mage-pointer-y), rgba(34, 211, 238, 0.105), transparent 68%),
-    radial-gradient(640px circle at 88% 13%, rgba(16, 185, 129, 0.075), transparent 68%),
-    radial-gradient(560px circle at 10% 78%, rgba(99, 102, 241, 0.07), transparent 70%),
-    linear-gradient(rgba(103, 232, 249, 0.026) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(103, 232, 249, 0.026) 1px, transparent 1px) !important;
-  background-size: auto, auto, auto, 52px 52px, 52px 52px !important;
-  background-attachment: fixed, fixed, fixed, scroll, scroll;
-  background-position: center, center, center, center top, center top;
+    radial-gradient(620px circle at var(--sanan-hd-pointer-x) var(--sanan-hd-pointer-y), rgba(34, 211, 238, .12), transparent 69%),
+    radial-gradient(520px circle at 88% 16%, rgba(16, 185, 129, .09), transparent 70%),
+    radial-gradient(520px circle at 8% 76%, rgba(99, 102, 241, .075), transparent 72%),
+    linear-gradient(rgba(103, 232, 249, .028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(103, 232, 249, .028) 1px, transparent 1px) !important;
+  background-size: auto, auto, auto, 54px 54px, 54px 54px !important;
 }
 
-/* Gentle glass treatment on the existing header, without changing its layout. */
-#root > .min-h-screen.cyber-grid-bg.mage-ui-effects-shell > header {
-  background: rgba(7, 12, 21, 0.72) !important;
-  border-bottom-color: rgba(103, 232, 249, 0.19) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  backdrop-filter: blur(22px) saturate(155%);
+/* Moving aurora and a very subtle perspective floor. */
+#root > .min-h-screen.cyber-grid-bg::before,
+#root > .min-h-screen.cyber-grid-bg::after {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  pointer-events: none;
+  z-index: 0;
+  transform: translate3d(0, 0, 0);
 }
 
-/* Mage-style 3D tilt uses the independent CSS rotate property.
-   This keeps existing transform/scale animations intact. */
-.mage-ui-tilt-stage {
-  perspective: 1100px;
+#root > .min-h-screen.cyber-grid-bg::before {
+  background:
+    radial-gradient(ellipse at 22% 22%, rgba(6, 182, 212, .17), transparent 28%),
+    radial-gradient(ellipse at 76% 30%, rgba(16, 185, 129, .12), transparent 26%),
+    radial-gradient(ellipse at 52% 82%, rgba(99, 102, 241, .11), transparent 32%);
+  filter: blur(34px);
+  opacity: .48;
+  animation: sananHdAurora 24s ease-in-out infinite alternate;
 }
 
-.mage-ui-tilt {
+#root > .min-h-screen.cyber-grid-bg::after {
+  inset: 18% -18% -45%;
+  background-image:
+    linear-gradient(rgba(34, 211, 238, .10) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, .10) 1px, transparent 1px);
+  background-size: 58px 58px;
+  transform: perspective(900px) rotateX(63deg) translate3d(0, 4%, -90px) scale(1.35);
+  transform-origin: center top;
+  opacity: .095;
+  mask-image: linear-gradient(to bottom, transparent, #000 24%, #000 70%, transparent);
+  animation: sananHdFloor 34s linear infinite;
+}
+
+@keyframes sananHdAurora {
+  0% { transform: translate3d(-1.2%, -1%, 0) scale(1); }
+  50% { transform: translate3d(1.1%, 1.4%, 0) scale(1.045); }
+  100% { transform: translate3d(-.5%, 1.8%, 0) scale(1.02); }
+}
+
+@keyframes sananHdFloor {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 116px, 116px 0; }
+}
+
+/* Keep the existing header translucent and give its controls physical depth. */
+#root > .min-h-screen.cyber-grid-bg > header {
+  transform-style: preserve-3d;
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
+}
+
+.sanan-hd-stage {
+  perspective: 1450px;
+  perspective-origin: 50% 42%;
+  transform-style: preserve-3d;
+}
+
+.sanan-hd-card {
+  --sanan-hd-x: 50%;
+  --sanan-hd-y: 30%;
+  position: relative;
   transform-style: preserve-3d;
   transform-origin: center center;
-  transition: rotate 190ms cubic-bezier(0.2, 0.75, 0.25, 1), box-shadow 220ms ease, border-color 220ms ease;
+  backface-visibility: hidden;
+  transition:
+    rotate 260ms cubic-bezier(.18, .72, .22, 1),
+    box-shadow 260ms ease,
+    border-color 260ms ease,
+    filter 260ms ease;
   will-change: rotate;
 }
 
-.mage-ui-tilt:hover,
-.mage-ui-tilt:focus-within {
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.23), 0 0 24px rgba(34, 211, 238, 0.075);
-}
-
-.mage-ui-glow {
-  transition: box-shadow 200ms ease, filter 200ms ease;
-}
-
-.mage-ui-glow:hover,
-.mage-ui-glow:focus-visible {
-  box-shadow: 0 0 18px rgba(34, 211, 238, 0.19), 0 0 34px rgba(16, 185, 129, 0.11);
-}
-
-#mage-ui-particles {
-  position: fixed;
+.sanan-hd-card::after {
+  content: "";
+  position: absolute;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
-  z-index: 8;
-  display: block;
+  z-index: 2;
+  border-radius: inherit;
   pointer-events: none;
-  opacity: 0.34;
+  opacity: 0;
+  background:
+    radial-gradient(420px circle at var(--sanan-hd-x) var(--sanan-hd-y),
+      rgba(103, 232, 249, .16), rgba(45, 212, 191, .055) 35%, transparent 72%);
   mix-blend-mode: screen;
+  transition: opacity 220ms ease;
+}
+
+.sanan-hd-card:hover::after,
+.sanan-hd-card:focus-within::after {
+  opacity: 1;
+}
+
+.sanan-hd-card:hover,
+.sanan-hd-card:focus-within {
+  border-color: rgba(103, 232, 249, .33);
+  box-shadow:
+    0 24px 54px rgba(0, 0, 0, .31),
+    0 0 26px rgba(34, 211, 238, .105),
+    inset 0 1px 0 rgba(255, 255, 255, .075);
+}
+
+.sanan-hd-depth {
+  transform-style: preserve-3d;
+  transition:
+    translate 260ms cubic-bezier(.18, .72, .22, 1),
+    filter 260ms ease;
+}
+
+.sanan-hd-card:hover .sanan-hd-depth,
+.sanan-hd-card:focus-within .sanan-hd-depth {
+  translate: 0 0 var(--sanan-hd-z, 12px);
+}
+
+.sanan-hd-depth-image {
+  filter: saturate(1.04);
+}
+
+.sanan-hd-card:hover .sanan-hd-depth-image {
+  filter: saturate(1.16) brightness(1.07);
+}
+
+.sanan-hd-control {
+  transform-style: preserve-3d;
+  transition:
+    translate 190ms cubic-bezier(.2, .75, .25, 1),
+    scale 190ms ease,
+    filter 190ms ease,
+    box-shadow 190ms ease;
+  will-change: translate;
+}
+
+.sanan-hd-control:hover,
+.sanan-hd-control:focus-visible {
+  filter: drop-shadow(0 5px 12px rgba(34, 211, 238, .15));
+}
+
+.sanan-hd-control:active {
+  scale: .965;
+}
+
+.sanan-hd-control svg {
+  transition: translate 190ms ease, filter 190ms ease;
+}
+
+.sanan-hd-control:hover svg {
+  translate: 0 -1px 5px;
+  filter: drop-shadow(0 0 5px rgba(103, 232, 249, .35));
+}
+
+/* Existing flashcards keep their flip behavior, while their shell gains perspective. */
+#root main .perspective-1500 {
+  perspective: 1500px;
+  transform-style: preserve-3d;
+}
+
+#root main .animate-3d-modal {
+  transform-style: preserve-3d;
+}
+
+/* Ambient particle canvas from the previous layer. */
+#mage-ui-particles {
+  opacity: .4;
+  filter: drop-shadow(0 0 5px rgba(34, 211, 238, .12));
 }
 
 @media (hover: none), (pointer: coarse) {
-  .mage-ui-tilt {
+  .sanan-hd-card {
     rotate: none !important;
     will-change: auto;
   }
+
+  .sanan-hd-control {
+    translate: none !important;
+    will-change: auto;
+  }
+
+  .sanan-hd-card::after {
+    display: none;
+  }
+
+  #root > .min-h-screen.cyber-grid-bg::after {
+    animation: none;
+  }
 }
 
-@media (max-width: 640px) {
-  #root > .min-h-screen.cyber-grid-bg.mage-ui-effects-shell {
-    background-attachment: scroll, scroll, scroll, scroll, scroll;
-    background-size: auto, auto, auto, 40px 40px, 40px 40px !important;
+@media (max-width: 700px) {
+  #root > .min-h-screen.cyber-grid-bg {
+    background-size: auto, auto, auto, 42px 42px, 42px 42px !important;
+  }
+
+  #root > .min-h-screen.cyber-grid-bg::before {
+    opacity: .3;
+  }
+
+  #root > .min-h-screen.cyber-grid-bg::after {
+    opacity: .045;
+    inset: 28% -30% -48%;
+  }
+
+  .sanan-hd-card:hover,
+  .sanan-hd-card:focus-within {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .2);
+  }
+
+  .sanan-hd-card:hover .sanan-hd-depth,
+  .sanan-hd-card:focus-within .sanan-hd-depth {
+    translate: none;
   }
 
   #mage-ui-particles {
-    opacity: 0.23;
-  }
-
-  .mage-ui-tilt:hover,
-  .mage-ui-tilt:focus-within {
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+    opacity: .2;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #mage-ui-particles {
-    display: none !important;
+  #root > .min-h-screen.cyber-grid-bg::before,
+  #root > .min-h-screen.cyber-grid-bg::after {
+    animation: none !important;
   }
 
-  .mage-ui-tilt,
-  .mage-ui-glow {
+  .sanan-hd-card,
+  .sanan-hd-depth,
+  .sanan-hd-control,
+  .sanan-hd-control svg {
     transition: none !important;
     rotate: none !important;
+    translate: none !important;
     will-change: auto !important;
+  }
+
+  .sanan-hd-card::after {
+    display: none !important;
   }
 }
