@@ -124,9 +124,17 @@
       '<rect class="sn-edge-runner" x=".25" y=".25" width="99.5" height="99.5" rx=".45" pathLength="400"/>' +
       '<rect class="sn-edge-runner second" x=".25" y=".25" width="99.5" height="99.5" rx=".45" pathLength="400"/>' +
     '</svg>';
-    var compactEdgeMotion = window.matchMedia && window.matchMedia("(max-width:640px)").matches;
+    var compactEdgeMotion = (window.matchMedia && window.matchMedia("(max-width:640px)").matches) ||
+      /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "") ||
+      (navigator.maxTouchPoints > 1 && window.matchMedia && window.matchMedia("(hover: none)").matches);
     var edgeGradientMotion = edge.querySelector("#sn-edge-spectrum animateTransform");
-    if (compactEdgeMotion && edgeGradientMotion) edgeGradientMotion.setAttribute("dur", "8s");
+    var edgeRunner = edge.querySelector(".sn-edge-runner");
+    var edgeRunnerSecond = edge.querySelector(".sn-edge-runner.second");
+    if (compactEdgeMotion) {
+      if (edgeGradientMotion) edgeGradientMotion.setAttribute("dur", "8s");
+      if (edgeRunner) edgeRunner.style.animation = "snEdgeTravel 4.6s linear infinite";
+      if (edgeRunnerSecond) edgeRunnerSecond.style.animation = "snEdgeTravel 6.4s linear infinite reverse";
+    }
     document.body.appendChild(edge);
     /* ---------- decorative layers ---------- */
     var aurora = document.createElement("div"); aurora.id = "sn-aurora"; aurora.setAttribute("aria-hidden", "true"); document.body.appendChild(aurora);
