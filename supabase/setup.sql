@@ -221,6 +221,12 @@ as $$
   from public.sanan_profiles as p
   where p.role = 'member'
     and p.blocked = false
+    and exists (
+      select 1
+      from public.sanan_profiles caller
+      where caller.id = auth.uid()
+        and caller.blocked = false
+    )
     and p.created_at >= now() - interval '14 days'
   order by p.created_at desc
   limit 50;
