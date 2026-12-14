@@ -24,17 +24,17 @@ for (const src of scriptRefs) {
   assert.ok(existsSync(file), "Missing local script referenced by index.html: " + src);
 }
 
-const stylesheetRefs = Array.from(html.matchAll(/<link\\b[^>]*\\brel="stylesheet"[^>]*\\bhref="([^"]+)"[^>]*>/gi))
+const stylesheetRefs = Array.from(html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"[^>]*>/gi))
   .map((match) => match[1])
   .filter((href) => href.startsWith("/") && !href.startsWith("//"));
 for (const href of stylesheetRefs) {
-  const file = resolve(root, href.replace(/^\\//, "").split(/[?#]/)[0]);
+  const file = resolve(root, href.replace(/^\//, "").split(/[?#]/)[0]);
   assert.ok(existsSync(file), "Missing local stylesheet referenced by index.html: " + href);
 }
 
 const bootstrap = read("bootstrap.js");
 const resources = read("resources.js");
-assert.ok(/<script src="\\/bootstrap\\.js(?:\\?[^"]*)?"><\\/script>/.test(html), "Bootstrap must load with or without a cache-busting query.");
+assert.ok(/<script src="\/bootstrap\.js(?:\?[^"]*)?"><\/script>/.test(html), "Bootstrap must load with or without a cache-busting query.");
 assert.ok(bootstrap.includes("cdn.jsdelivr.net/npm/@supabase/supabase-js"));
 assert.ok(bootstrap.includes("unpkg.com/@supabase/supabase-js"));
 assert.ok(bootstrap.indexOf('await loadScript("/sanan-layer.js")') < bootstrap.indexOf('await loadScript("/resources.js")'));
