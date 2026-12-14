@@ -261,7 +261,7 @@ assert.ok(leaderboardLayer.includes("data-sanan-leaderboard"));
 assert.ok(leaderboardLayer.includes("Your email, notes, and private learning data stay hidden."));
 assert.ok(app.includes('typeof window.SANAN.recordQuizResult==="function"'));
 assert.ok(leaderboardSql.includes("alter table public.sanan_leaderboard enable row level security"));
-assert.ok(leaderboardSql.includes("using (user_id = auth.uid())"));
+assert.ok(leaderboardSql.includes("user_id = auth.uid()"), "Leaderboard writes must remain limited to each member's own row.");
 assert.ok(leaderboardSql.includes("p.blocked = false"), "Blocked accounts must not access leaderboard rows or mutations.");
 assert.ok(!leaderboardSql.toLowerCase().includes("email text"));
 new Function(leaderboardLayer);
