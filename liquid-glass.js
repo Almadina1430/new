@@ -5,7 +5,7 @@
   try { enabled = localStorage.getItem(KEY) === "liquid-glass"; } catch (_) {}
   var style = document.createElement("style");
   style.id = "sanan-liquid-glass-styles";
-  style.textContent = String.raw\`
+  style.textContent = String.raw`
     html[data-sanan-theme="liquid-glass"] { color-scheme: light; }
     html[data-sanan-theme="liquid-glass"] body {
       color: #252321 !important;
@@ -110,7 +110,7 @@
       #sanan-theme-toggle { right: 12px; bottom: 12px; min-height: 43px; padding: 0 14px; }
     }
     @media(prefers-reduced-motion:reduce) { #sanan-theme-toggle { transition:none; } }
-  \`;
+  `;
   document.head.appendChild(style);
   function apply() {
     if (enabled) document.documentElement.setAttribute("data-sanan-theme", "liquid-glass");
