@@ -42,7 +42,7 @@
         catch (readyError) { console.error("[SANAN] Startup check failed.", readyError); }
       }
 
-      await import("/app.js");
+      await import("/app.js?v=20261215-quiz-audit-1");
       try { await loadScript("/new-members.js?v=20261214-mobile-voice-lamp-3"); }
       catch (welcomeError) { console.warn("[SANAN] New member welcome panel unavailable.", welcomeError); }
     } catch (error) {
