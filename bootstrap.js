@@ -42,6 +42,8 @@
       }
 
       await import("/app.js");
+      try { await loadScript("/new-members.js"); }
+      catch (welcomeError) { console.warn("[SANAN] New member welcome panel unavailable.", welcomeError); }
     } catch (error) {
       console.error("[SANAN] Website startup failed.", error);
       function showError() {
