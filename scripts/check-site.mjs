@@ -144,7 +144,7 @@ assert.ok(authLayer.includes("showTalkingWelcome(); setTimeout(function () { ov.
 assert.ok(authLayer.includes("function selectVoice(voices)"));
 assert.ok(authLayer.includes("/\\b(?:guy|david|mark|alex|daniel"));
 assert.ok(authLayer.includes("natural|online|neural"));
-assert.ok(authLayer.includes("utterance.pitch = 1.07"));
+assert.ok(authLayer.includes("utterance.pitch = mobileWelcomeVoice ? 1.0 : 1.07"), "Welcome voice pitch must use device-aware settings.");
 assert.ok(authLayer.includes("Playing a young male English voice"));
 new Function(authLayer);
 new Function(bootstrap);
