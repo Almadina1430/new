@@ -14,6 +14,7 @@ const offlineAI = read("api/offline-ai.js");
 const studyEngine = read("study-engine.js");
 const studyLanguage = read("study-language.js");
 const sql = read("supabase/setup.sql");
+const fileStorageSql = read("supabase/fix-storage.sql");
 
 const scriptRefs = Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/gi))
   .map((match) => match[1])
@@ -23,9 +24,17 @@ for (const src of scriptRefs) {
   assert.ok(existsSync(file), "Missing local script referenced by index.html: " + src);
 }
 
+const stylesheetRefs = Array.from(html.matchAll(/<link\\b[^>]*\\brel="stylesheet"[^>]*\\bhref="([^"]+)"[^>]*>/gi))
+  .map((match) => match[1])
+  .filter((href) => href.startsWith("/") && !href.startsWith("//"));
+for (const href of stylesheetRefs) {
+  const file = resolve(root, href.replace(/^\\//, "").split(/[?#]/)[0]);
+  assert.ok(existsSync(file), "Missing local stylesheet referenced by index.html: " + href);
+}
+
 const bootstrap = read("bootstrap.js");
 const resources = read("resources.js");
-assert.ok(html.includes('<script src="/bootstrap.js"></script>'));
+assert.ok(/<script src="\\/bootstrap\\.js(?:\\?[^"]*)?"><\\/script>/.test(html), "Bootstrap must load with or without a cache-busting query.");
 assert.ok(bootstrap.includes("cdn.jsdelivr.net/npm/@supabase/supabase-js"));
 assert.ok(bootstrap.includes("unpkg.com/@supabase/supabase-js"));
 assert.ok(bootstrap.indexOf('await loadScript("/sanan-layer.js")') < bootstrap.indexOf('await loadScript("/resources.js")'));
@@ -51,6 +60,13 @@ assert.ok(quickCards.includes("sfc-language"));
 assert.ok(quickCards.includes("service.translateCards"));
 new Function(app);
 new Function(quickCards);
+assert.ok(app.includes("correctIndexOf=item=>"), "Quiz answers must normalize numeric and string answer indexes.");
+assert.ok(app.includes('B($=>({...$,[V]:selectedIndex})),Q(!0);try{correctIndex===selectedIndex?Tu():Ng()}catch(soundError)'), "Quiz feedback state must update before optional sound effects.");
+assert.ok(app.includes('"aria-live":"polite"'), "Quiz answer feedback must be announced to assistive technology.");
+assert.ok(app.includes("Time expired. Correct answer:"), "Timed-out quiz questions must reveal the correct answer.");
+assert.ok(app.includes("You selected:"), "Incorrect quiz answers must show both selected and correct answers.");
+assert.ok(app.includes('item.correctIndex=Number.isInteger(index)&&index>=0&&index<options.length?index:0'), "Generated quiz answer keys must be normalized.");
+
 
 // Verify translated choices preserve the stored answer index and original source cards.
 const translationStore = new Map();
@@ -263,3 +279,10 @@ assert.ok(authLayer.includes('language: data.language || l.language || "en"'));
 new Function(studyEngine);
 new Function(authLayer);
 console.log("SANAN EDU HUB Urdu and Pashto transcription checks passed.");
+
+assert.ok(fileStorageSql.includes("sanan-files"), "The private File Library bucket must be configured.");
+assert.ok(fileStorageSql.includes("Members view private library files"), "Signed-in members must be able to view private library files.");
+assert.ok(fileStorageSql.includes("Admins upload private library files"), "Only administrators may upload library files.");
+assert.ok(fileStorageSql.includes("Admins delete private library files"), "Only administrators may delete library files.");
+assert.ok(sql.includes("sanan-files"), "Fresh database setup must create the private File Library bucket.");
+
