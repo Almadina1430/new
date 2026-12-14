@@ -20,7 +20,7 @@
     "#sn-edge-orbit .sn-edge-runner{fill:none;stroke:url(#sn-edge-spectrum);stroke-width:1.8;stroke-linecap:round;stroke-dasharray:58 342;stroke-dashoffset:0;vector-effect:non-scaling-stroke;filter:url(#sn-edge-glow);animation:snEdgeTravel 8s linear infinite}",
     "#sn-edge-orbit .sn-edge-runner.second{stroke-width:1.15;stroke-dasharray:30 370;animation-duration:12s;animation-direction:reverse;opacity:.88}",
     "@keyframes snEdgeTravel{to{stroke-dashoffset:-400}}",
-    "@media(max-width:640px){#sn-edge-orbit{inset:1px;border-radius:6px}#sn-edge-orbit .sn-edge-runner{stroke-width:1.5}#sn-edge-orbit .sn-edge-runner.second{stroke-width:1px}}",
+    "@media(max-width:640px){#sn-edge-orbit{inset:1px;border-radius:6px}#sn-edge-orbit .sn-edge-runner{stroke-width:1.5;animation-duration:4.6s;will-change:stroke-dashoffset}#sn-edge-orbit .sn-edge-runner.second{stroke-width:1px;animation-duration:6.4s;will-change:stroke-dashoffset}}",
     "@media(prefers-reduced-motion:reduce){#sn-edge-orbit .sn-edge-runner{animation:none;opacity:.45}}",
 
     /* ---------- base ---------- */
@@ -124,6 +124,9 @@
       '<rect class="sn-edge-runner" x=".25" y=".25" width="99.5" height="99.5" rx=".45" pathLength="400"/>' +
       '<rect class="sn-edge-runner second" x=".25" y=".25" width="99.5" height="99.5" rx=".45" pathLength="400"/>' +
     '</svg>';
+    var compactEdgeMotion = window.matchMedia && window.matchMedia("(max-width:640px)").matches;
+    var edgeGradientMotion = edge.querySelector("#sn-edge-spectrum animateTransform");
+    if (compactEdgeMotion && edgeGradientMotion) edgeGradientMotion.setAttribute("dur", "8s");
     document.body.appendChild(edge);
     /* ---------- decorative layers ---------- */
     var aurora = document.createElement("div"); aurora.id = "sn-aurora"; aurora.setAttribute("aria-hidden", "true"); document.body.appendChild(aurora);
