@@ -12,13 +12,16 @@
   if (/[?&]nopolish\b/.test(location.search)) return;
 
   var CSS = [
-    /* ---------- animated 360-degree neon viewport frame ---------- */
-    "@property --sanan-edge-angle{syntax:'<angle>';inherits:false;initial-value:0deg}",
-    "#sn-edge-orbit{position:fixed;inset:5px;z-index:2147482000;border:1px solid rgba(34,211,238,.24);border-radius:15px;pointer-events:none;box-shadow:inset 0 0 12px rgba(34,211,238,.025)}",
-    "#sn-edge-orbit::before{content:'\u0027\u0027;position:absolute;inset:-1px;border-radius:inherit;padding:1.4px;background:conic-gradient(from var(--sanan-edge-angle),transparent 0deg 324deg,rgba(34,211,238,.16) 330deg,rgba(34,211,238,.98) 340deg,rgba(167,139,250,.98) 349deg,rgba(52,211,153,.9) 356deg,transparent 360deg);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:drop-shadow(0 0 3px rgba(34,211,238,.72));animation:sanEdgeOrbit 8s linear infinite}",
-    "@keyframes sanEdgeOrbit{to{--sanan-edge-angle:360deg}}",
-    "@media(max-width:640px){#sn-edge-orbit{inset:3px;border-radius:11px}#sn-edge-orbit::before{padding:1.2px}}",
-    "@media(prefers-reduced-motion:reduce){#sn-edge-orbit::before{animation:none;opacity:.3}}",
+    /* ---------- animated multicolor 360-degree viewport frame ---------- */
+    "#sn-edge-orbit{position:fixed;inset:5px;z-index:2147482000;border-radius:14px;pointer-events:none}",
+    "#sn-edge-orbit::before{content:'';position:absolute;inset:0;border:1px solid rgba(103,232,249,.18);border-radius:inherit;box-shadow:inset 0 0 7px rgba(103,232,249,.035)}",
+    "#sn-edge-orbit svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}",
+    "#sn-edge-orbit .sn-edge-trail{fill:none;stroke:rgba(103,232,249,.18);stroke-width:.45;vector-effect:non-scaling-stroke}",
+    "#sn-edge-orbit .sn-edge-runner{fill:none;stroke:url(#sn-edge-spectrum);stroke-width:1.05;stroke-linecap:round;stroke-dasharray:52 348;stroke-dashoffset:0;vector-effect:non-scaling-stroke;filter:url(#sn-edge-glow);animation:snEdgeTravel 8s linear infinite}",
+    "#sn-edge-orbit .sn-edge-runner.second{stroke-width:.7;stroke-dasharray:24 376;animation-duration:12s;animation-direction:reverse;opacity:.82}",
+    "@keyframes snEdgeTravel{to{stroke-dashoffset:-400}}",
+    "@media(max-width:640px){#sn-edge-orbit{inset:3px;border-radius:10px}#sn-edge-orbit .sn-edge-runner{stroke-width:.9}}",
+    "@media(prefers-reduced-motion:reduce){#sn-edge-orbit .sn-edge-runner{animation:none;opacity:.45}}",
 
     /* ---------- base ---------- */
     "html{scroll-behavior:smooth}",
@@ -102,6 +105,25 @@
     var edge = document.createElement("div");
     edge.id = "sn-edge-orbit";
     edge.setAttribute("aria-hidden", "true");
+    edge.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false" aria-hidden="true">' +
+      '<defs>' +
+        '<linearGradient id="sn-edge-spectrum" x1="0%" y1="0%" x2="100%" y2="100%">' +
+          '<stop offset="0%" stop-color="#22d3ee"/>' +
+          '<stop offset="24%" stop-color="#a78bfa"/>' +
+          '<stop offset="49%" stop-color="#ec4899"/>' +
+          '<stop offset="72%" stop-color="#f97316"/>' +
+          '<stop offset="100%" stop-color="#facc15"/>' +
+          '<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="15s" repeatCount="indefinite"/>' +
+        '</linearGradient>' +
+        '<filter id="sn-edge-glow" x="-50%" y="-50%" width="200%" height="200%">' +
+          '<feGaussianBlur stdDeviation="1.2" result="softGlow"/>' +
+          '<feMerge><feMergeNode in="softGlow"/><feMergeNode in="SourceGraphic"/></feMerge>' +
+        '</filter>' +
+      '</defs>' +
+      '<rect class="sn-edge-trail" x="1.5" y="1.5" width="97" height="97" rx="2" pathLength="400"/>' +
+      '<rect class="sn-edge-runner" x="1.5" y="1.5" width="97" height="97" rx="2" pathLength="400"/>' +
+      '<rect class="sn-edge-runner second" x="1.5" y="1.5" width="97" height="97" rx="2" pathLength="400"/>' +
+    '</svg>';
     document.body.appendChild(edge);
     /* ---------- decorative layers ---------- */
     var aurora = document.createElement("div"); aurora.id = "sn-aurora"; aurora.setAttribute("aria-hidden", "true"); document.body.appendChild(aurora);
