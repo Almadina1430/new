@@ -23,6 +23,19 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check bootstrap.js
+          node --check study-engine.js
+          node --check study-language.js
+          node --check sanan-layer.js
+          node --check resources.js
+          node --check files.js
+          node --check muslim-archives.js
+          node --check new-members.js
+          node --check notebooklm-studio.js
+          node --check mage-effects.js
+          node --check sanan-hyperdepth.js
+          node --check polish.js
+          node --check liquid-glass.js
           node --check config.js
           node --check sanan-layer.js
           node --check resources.js
