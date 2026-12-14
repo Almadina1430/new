@@ -1385,6 +1385,37 @@
 
     function render() {
       formArea.innerHTML = "";
+
+      /* Returning members see the same lamp entrance, then continue with their
+         existing Supabase session. A separate option lets them switch accounts. */
+      if (entrance && session) {
+        var signedInName = (S.profile && S.profile.full_name) || (session.user.email || "").split("@")[0] || "Student";
+        heading.textContent = "Welcome back.";
+        subheading.textContent = "Your learning space is ready.";
+        var accountCard = h("div", { style: "padding:19px;border:1px solid rgba(255,220,190,.18);border-radius:14px;background:rgba(10,12,20,.28)" },
+          h("div", { style: "font:700 9px 'JetBrains Mono',monospace;letter-spacing:.16em;color:rgba(255,232,210,.58);margin-bottom:8px", text: "SIGNED IN ACCOUNT" }),
+          h("div", { style: "font-size:16px;font-weight:800;color:#fff2df;overflow-wrap:anywhere", text: signedInName }),
+          h("div", { style: "font-size:11px;color:rgba(255,232,210,.62);margin-top:4px;overflow-wrap:anywhere", text: session.user.email || "" }));
+        var continueButton = h("button", { class: "sn-lamp-submit", type: "button" }, "Continue to SANAN EDU HUB", h("span", { text: "→" }));
+        continueButton.addEventListener("click", function () {
+          overlay.remove();
+          document.removeEventListener("keydown", esc);
+          maybeWelcome();
+        });
+        var switchAccount = h("button", { class: "sn-lamp-link", type: "button", text: "Sign in with another account", onclick: async function () {
+          try {
+            var out = await sb.auth.signOut();
+            if (out.error) throw out.error;
+          } catch (error) {
+            toast(niceError(error), "error");
+          }
+        } });
+        formArea.appendChild(accountCard);
+        formArea.appendChild(continueButton);
+        formArea.appendChild(h("p", { class: "sn-lamp-footer" }, "You are securely signed in.", switchAccount));
+        return;
+      }
+
       var msg = h("div", { class: "sn-lamp-message", "aria-live": "polite" });
       var name = h("input", { class: "sn-lamp-input has-icon", type: "text", autocomplete: "name", placeholder: "Your full name" });
       var email = h("input", { class: "sn-lamp-input has-icon", type: "email", autocomplete: "email", placeholder: "you@example.com" });
@@ -1785,7 +1816,7 @@
       setTimeout(function () {
         whenBody(function () {
           var passwordRecovery = /type=recovery/i.test(location.hash || "");
-          if (!session && !passwordRecovery) openAuth("in", true);
+          if (!passwordRecovery) openAuth("in", true);
           else maybeWelcome();
         });
       }, 900);
