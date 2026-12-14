@@ -48,10 +48,18 @@ for update to authenticated
 using (
   bucket_id = 'profile-avatars'
   and (storage.foldername(name))[1] = auth.uid()::text
+  and exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
 )
 with check (
   bucket_id = 'profile-avatars'
   and (storage.foldername(name))[1] = auth.uid()::text
+  and exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
 );
 
 drop policy if exists "Members delete own profile photo" on storage.objects;
@@ -61,4 +69,8 @@ for delete to authenticated
 using (
   bucket_id = 'profile-avatars'
   and (storage.foldername(name))[1] = auth.uid()::text
+  and exists (
+    select 1 from public.sanan_profiles p
+    where p.id = auth.uid() and p.blocked = false
+  )
 );
