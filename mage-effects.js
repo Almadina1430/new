@@ -110,8 +110,6 @@
 
     lastFrame = timestamp;
     context.clearRect(0, 0, width, height);
-    context.beginPath();
-    var hasConnections = false;
 
     for (var i = 0; i < particles.length; i += 1) {
       var p = particles[i];
@@ -123,20 +121,19 @@
       if (p.x > width + 8) p.x = -8;
       if (p.y < -8) p.y = height + 8;
       if (p.y > height + 8) p.y = -8;
+    }
 
-      var alpha = 0.22 + (Math.sin(p.phase) + 1) * 0.13;
-      context.beginPath();
-      context.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      context.fillStyle = "rgba(103, 232, 249, " + alpha.toFixed(3) + ")";
-      context.fill();
-
-      for (var j = i + 1; j < particles.length; j += 1) {
-        var q = particles[j];
-        var dx = p.x - q.x;
-        var dy = p.y - q.y;
+    context.beginPath();
+    var hasConnections = false;
+    for (var a = 0; a < particles.length; a += 1) {
+      var first = particles[a];
+      for (var b = a + 1; b < particles.length; b += 1) {
+        var second = particles[b];
+        var dx = first.x - second.x;
+        var dy = first.y - second.y;
         if ((dx * dx + dy * dy) < 12544) {
-          context.moveTo(p.x, p.y);
-          context.lineTo(q.x, q.y);
+          context.moveTo(first.x, first.y);
+          context.lineTo(second.x, second.y);
           hasConnections = true;
         }
       }
@@ -146,6 +143,15 @@
       context.strokeStyle = "rgba(45, 212, 191, 0.045)";
       context.lineWidth = 0.55;
       context.stroke();
+    }
+
+    for (var c = 0; c < particles.length; c += 1) {
+      var dot = particles[c];
+      var alpha = 0.22 + (Math.sin(dot.phase) + 1) * 0.13;
+      context.beginPath();
+      context.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
+      context.fillStyle = "rgba(103, 232, 249, " + alpha.toFixed(3) + ")";
+      context.fill();
     }
 
     frame = window.requestAnimationFrame(drawParticles);
@@ -278,7 +284,7 @@
   });
   observer.observe(root, { childList: true, subtree: true });
 
-  window.addEventListener("scroll", markScrolling, { passive: true });
+  document.addEventListener("scroll", markScrolling, { passive: true, capture: true });
   window.addEventListener("pageshow", scheduleInstall, { passive: true });
   window.addEventListener("load", scheduleInstall, { once: true });
 })();
