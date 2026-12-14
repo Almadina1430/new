@@ -21,7 +21,7 @@
 
   async function start() {
     try {
-      try { await loadScript("/polish.js"); } catch (polishError) { console.warn("[SANAN] Visual finishing skipped.", polishError); }
+      try { await loadScript("/polish.js?v=20261214-mobile-refresh-2"); } catch (polishError) { console.warn("[SANAN] Visual finishing skipped.", polishError); }
       try {
         await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js");
       } catch (primaryError) {
@@ -30,7 +30,7 @@
       }
 
       await loadScript("/study-engine.js");
-      await loadScript("/sanan-layer.js");
+      await loadScript("/sanan-layer.js?v=20261214-mobile-refresh-2");
       await loadScript("/resources.js");
       await loadScript("/files.js");
       await loadScript("/muslim-archives.js");
@@ -42,7 +42,7 @@
       }
 
       await import("/app.js");
-      try { await loadScript("/new-members.js"); }
+      try { await loadScript("/new-members.js?v=20261214-mobile-refresh-2"); }
       catch (welcomeError) { console.warn("[SANAN] New member welcome panel unavailable.", welcomeError); }
     } catch (error) {
       console.error("[SANAN] Website startup failed.", error);
